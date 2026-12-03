@@ -21,6 +21,42 @@ function saveConfig(cfg) {
 }
 let config;
 
+// Relê o config.json do disco (pode ter sido mudado fora do app). Os dados de autenticação
+// continuam os da memória, coerentes com o token decifrado em cache e os cabeçalhos do git.
+// Arquivo ausente ou corrompido: mantém o config atual.
+function reloadConfig() {
+  let disk;
+  try { disk = JSON.parse(fs.readFileSync(CONFIG_FILE(), 'utf8')); } catch { return; }
+  if (!disk || typeof disk !== 'object' || Array.isArray(disk)) return;
+  config = {
+    ...config,
+    ...disk,
+    token: config.token,
+    tokenEncrypted: config.tokenEncrypted,
+    user: config.user,
+    repos: Array.isArray(disk.repos)
+      ? disk.repos.filter((r) => r && typeof r.path === 'string' && typeof r.name === 'string')
+      : config.repos,
+    cloneDir: typeof disk.cloneDir === 'string' && disk.cloneDir ? disk.cloneDir : config.cloneDir,
+  };
+}
+
+// Subpastas diretas de root que têm .git (1 nível; ocultas são ignoradas).
+function listGitDirs(root) {
+  let entries;
+  try { entries = fs.readdirSync(root, { withFileTypes: true }); } catch { return []; }
+  const out = [];
+  for (const e of entries) {
+    if (e.name.startsWith('.')) continue;
+    const dir = path.join(root, e.name);
+    try {
+      const isDir = e.isDirectory() || (e.isSymbolicLink() && fs.statSync(dir).isDirectory());
+      if (isDir && fs.existsSync(path.join(dir, '.git'))) out.push(dir);
+    } catch {}
+  }
+  return out.sort();
+}
+
 let tokenCache; // token decifrado fica em memória (decifrar a cada comando é lento)
 function getToken() {
   if (tokenCache !== undefined) return tokenCache;
@@ -243,7 +279,7 @@ function registerHandlers(win) {
   // Repositórios do GitHub
   // Busca a 1ª página, descobre quantas existem pelo cabeçalho Link e baixa o resto em paralelo.
   // O resultado fica em cache por 5 minutos (e é pré-carregado logo após o login).
-  let reposCache = null, reposCacheAt = 0, reposInflight = null;
+  let reposCache = null, reposCacheAt = 0, reposInflight = null, reposSeq = 0, reposCacheSeq = 0;
   const fetchAllRepos = async () => {
     const q = (page) => `/user/repos?per_page=100&page=${page}&sort=updated&affiliation=owner,collaborator,organization_member`;
     const first = await gh(q(1), { raw: true });
@@ -262,9 +298,15 @@ function registerHandlers(win) {
   };
   handle('github:repos', async (force = false) => {
     if (!force && reposCache && Date.now() - reposCacheAt < 5 * 60 * 1000) return reposCache;
-    if (!reposInflight) {
-      reposInflight = fetchAllRepos().then((r) => { reposCache = r; reposCacheAt = Date.now(); return r; })
-        .finally(() => { reposInflight = null; });
+    // Com force, não reaproveita uma busca já em andamento (ela pode ter começado antes
+    // de o repositório ser criado). Só a busca mais recente pode gravar o cache.
+    if (force || !reposInflight) {
+      const seq = ++reposSeq;
+      const p = fetchAllRepos().then((r) => {
+        if (seq >= reposCacheSeq) { reposCache = r; reposCacheAt = Date.now(); reposCacheSeq = seq; }
+        return r;
+      }).finally(() => { if (reposInflight === p) reposInflight = null; });
+      reposInflight = p;
     }
     return reposInflight;
   });
@@ -279,10 +321,13 @@ function registerHandlers(win) {
   handle('repos:remove', async (repoPath) => {
     config.repos = config.repos.filter((r) => r.path !== repoPath);
     if (config.lastRepo === repoPath) config.lastRepo = config.repos[0]?.path || null;
+    // lembra a remoção: a varredura da pasta de clones (repos:refresh) não traz de volta
+    config.ignoredRepos = [...new Set([...(config.ignoredRepos || []), repoPath])];
     saveConfig(config);
     return true;
   });
-  const addRepo = async (dir) => {
+  // select: torna o repositório o selecionado (lastRepo); save: grava o config na hora.
+  const addRepo = async (dir, { select = true, save = true } = {}) => {
     const top = (await git(dir, ['rev-parse', '--show-toplevel'])).stdout.trim();
     const remote = (await git(top, ['remote', 'get-url', 'origin'], { allowFail: true })).stdout.trim();
     const m = remote.match(/github\.com[:/]([^/]+\/[^/]+?)(?:\.git)?$/);
@@ -290,10 +335,31 @@ function registerHandlers(win) {
     config.repos = config.repos.filter((r) => r.path !== top);
     config.repos.push(entry);
     config.repos.sort((a, b) => a.name.localeCompare(b.name));
-    config.lastRepo = top;
-    saveConfig(config);
+    if (config.ignoredRepos) config.ignoredRepos = config.ignoredRepos.filter((p) => p !== top);
+    if (select) config.lastRepo = top;
+    if (save) saveConfig(config);
     return entry;
   };
+  // Atualizar: relê o config do disco, procura repositórios novos na pasta de clones
+  // (ex.: clonados pelo terminal) e descarta o cache da lista do GitHub.
+  handle('repos:refresh', async () => {
+    reloadConfig();
+    const known = new Set(config.repos.map((r) => r.path));
+    const ignored = new Set(config.ignoredRepos || []);
+    const added = [];
+    for (const dir of listGitDirs(config.cloneDir)) {
+      let real = dir;
+      try { real = fs.realpathSync(dir); } catch {}
+      if (known.has(dir) || known.has(real) || ignored.has(dir) || ignored.has(real)) continue;
+      try {
+        const entry = await addRepo(dir, { select: false, save: false });
+        if (!known.has(entry.path)) { known.add(entry.path); added.push({ name: entry.name, path: entry.path }); }
+      } catch {} // pasta com .git quebrado, sem permissão etc.: ignora
+    }
+    if (added.length) saveConfig(config);
+    reposCache = null; reposCacheAt = 0;
+    return { added };
+  });
   handle('repos:addExisting', async () => {
     const res = await dialog.showOpenDialog(win, { title: 'Escolha a pasta do repositório', properties: ['openDirectory'] });
     if (res.canceled || !res.filePaths[0]) return null;
@@ -462,7 +528,7 @@ function createWindow() {
     minWidth: 900,
     minHeight: 600,
     title: 'Meu GitHub Desktop',
-    backgroundColor: nativeTheme.shouldUseDarkColors ? '#151311' : '#f6f0e3',
+    backgroundColor: nativeTheme.shouldUseDarkColors ? '#1e1710' : '#efe6cf',
     icon: path.join(__dirname, '..', 'assets', 'icon.png'),
     autoHideMenuBar: true,
     webPreferences: {

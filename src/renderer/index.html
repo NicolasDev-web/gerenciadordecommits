@@ -11,33 +11,24 @@
 <body>
   <!-- Tela de login -->
   <section id="login" class="screen hidden">
-    <div class="login-art">
-      <div class="login-art-head">
-        <span class="kicker">Jornalismo de dados · edição local</span>
-        <p class="login-slogan">Toda boa história começa com um <em>commit</em>.</p>
-      </div>
-      <div class="art" data-art="login"></div>
-      <p class="login-art-foot"><span class="dateline"></span></p>
-    </div>
-    <div class="login-side">
-      <button id="loginThemeBtn" class="theme-btn" data-theme-toggle type="button">
-        <svg class="theme-ic" viewBox="0 0 24 24" aria-hidden="true">
-          <g class="ic-sun"><circle cx="12" cy="12" r="4.5"/><path d="M12 1.5v3M12 19.5v3M1.5 12h3M19.5 12h3M4.6 4.6l2.1 2.1M17.3 17.3l2.1 2.1M4.6 19.4l2.1-2.1M17.3 6.7l2.1-2.1"/></g>
-          <g class="ic-moon"><path d="M20 14.5A8.5 8.5 0 1 1 9.5 4a7 7 0 0 0 10.5 10.5z"/></g>
-          <g class="ic-auto"><circle cx="12" cy="12" r="8.5"/><path class="fill" d="M12 3.5a8.5 8.5 0 0 1 0 17z"/></g>
-        </svg><span>Tema</span>
-      </button>
+    <div class="topo" data-art="topo" data-seed="3"></div>
+    <div class="arte" aria-hidden="true"><img class="arte-poster" data-mode="poster" data-src="../../assets/arte-malcolm.svg" alt="" draggable="false" /><img class="arte-adesivo" data-mode="adesivo" data-src="../../assets/arte-malcolm-recorte.svg" alt="" draggable="false" /></div>
+    <button id="loginThemeBtn" class="icon-btn theme-btn" data-theme-toggle type="button">
+      <svg class="theme-ic" viewBox="0 0 24 24" aria-hidden="true">
+        <g class="ic-sun"><circle cx="12" cy="12" r="4.5"/><path d="M12 1.5v3M12 19.5v3M1.5 12h3M19.5 12h3M4.6 4.6l2.1 2.1M17.3 17.3l2.1 2.1M4.6 19.4l2.1-2.1M17.3 6.7l2.1-2.1"/></g>
+        <g class="ic-moon"><path d="M20 14.5A8.5 8.5 0 1 1 9.5 4a7 7 0 0 0 10.5 10.5z"/></g>
+        <g class="ic-auto"><circle cx="12" cy="12" r="8.5"/><path class="fill" d="M12 3.5a8.5 8.5 0 0 1 0 17z"/></g>
+      </svg>
+    </button>
     <div class="login-card">
-      <span class="kicker">Edição local · nº 001</span>
-      <h1 class="display">Meu GitHub Desktop</h1>
-      <div class="double-rule"></div>
-      <p>Entre com um <b>token de acesso pessoal</b> do GitHub. Ele fica guardado só neste computador (criptografado pelo chaveiro do sistema quando disponível).</p>
-      <input id="tokenInput" type="password" placeholder="ghp_... ou github_pat_..." autocomplete="off" />
-      <button id="loginBtn" class="btn primary wide">Entrar</button>
-      <button id="ghCliBtn" class="btn wide">Usar o login do GitHub CLI (gh)</button>
-      <p class="muted small">Não tem um token? <a href="#" id="createTokenLink">Criar token no GitHub</a> com a permissão <code>repo</code>.</p>
+      <div class="brand-row"><span class="brand-mark" data-art="brand"></span><span>meu-github-desktop</span></div>
+      <h1>Entrar</h1>
+      <input id="tokenInput" type="password" placeholder="Token pessoal · ghp_… ou github_pat_…" autocomplete="off" aria-label="Token de acesso pessoal" />
+      <button id="loginBtn" class="btn primary wide">Continuar</button>
+      <div class="or"><span>ou</span></div>
+      <button id="ghCliBtn" class="btn wide">Usar gh CLI</button>
       <p id="loginError" class="error"></p>
-    </div>
+      <a href="#" id="createTokenLink" class="small-link">Criar token</a>
     </div>
   </section>
 
@@ -45,32 +36,37 @@
   <section id="app" class="screen hidden">
     <header class="toolbar">
       <div class="tb-brand" title="Meu GitHub Desktop" data-art="brand"></div>
-      <button id="repoBtn" class="tb-btn tb-repo" title="Trocar de repositório (Ctrl+T)">
+      <button id="repoBtn" class="tb-btn tb-repo" title="Repositório (Ctrl+T)">
+        <svg class="ic" viewBox="0 0 16 16" aria-hidden="true"><rect x="2.5" y="2.5" width="11" height="11" rx="2"/><path d="M5.5 2.5v11"/></svg>
         <span class="tb-label">Repositório atual</span>
         <span class="tb-value" id="repoName">Nenhum</span>
-        <span class="caret">▾</span>
+        <svg class="ic caret" viewBox="0 0 16 16" aria-hidden="true"><path d="M4.5 6.5 8 10l3.5-3.5"/></svg>
       </button>
-      <button id="branchBtn" class="tb-btn tb-branch" title="Trocar de branch (Ctrl+B)">
+      <button id="branchBtn" class="tb-btn tb-branch" title="Branch (Ctrl+B)">
+        <svg class="ic" viewBox="0 0 16 16" aria-hidden="true"><circle cx="5" cy="3.8" r="1.6"/><circle cx="5" cy="12.2" r="1.6"/><circle cx="11" cy="5.2" r="1.6"/><path d="M5 5.4v5.2M11 6.8c0 2.6-6 1.8-6 3.6"/></svg>
         <span class="tb-label">Branch atual</span>
-        <span class="tb-value" id="branchName">—</span>
-        <span class="caret">▾</span>
+        <span class="tb-value mono" id="branchName">—</span>
+        <svg class="ic caret" viewBox="0 0 16 16" aria-hidden="true"><path d="M4.5 6.5 8 10l3.5-3.5"/></svg>
       </button>
       <button id="syncBtn" class="tb-btn tb-sync" title="Fetch / Pull / Push">
+        <svg class="ic" viewBox="0 0 16 16" aria-hidden="true"><path d="M5 13V3M2.5 5.5 5 3l2.5 2.5M11 3v10M8.5 10.5 11 13l2.5-2.5"/></svg>
         <span class="tb-label" id="syncLabel">Fetch origin</span>
         <span class="tb-value" id="syncValue">Atualizar</span>
       </button>
       <div class="spacer"></div>
       <button id="vscodeBtn" class="tb-btn tb-action" title="Abrir no VS Code (Ctrl+Shift+A)">
-        <span class="tb-icon">{&thinsp;}</span><span>Abrir no VS Code</span>
+        <svg class="ic" viewBox="0 0 16 16" aria-hidden="true"><path d="M6 4 2.5 8 6 12M10 4l3.5 4-3.5 4"/></svg><span>VS Code</span>
       </button>
-      <button id="themeBtn" class="tb-btn tb-action tb-theme" data-theme-toggle type="button">
+      <button id="themeBtn" class="tb-btn tb-action tb-icon" data-theme-toggle type="button">
         <svg class="theme-ic" viewBox="0 0 24 24" aria-hidden="true">
           <g class="ic-sun"><circle cx="12" cy="12" r="4.5"/><path d="M12 1.5v3M12 19.5v3M1.5 12h3M19.5 12h3M4.6 4.6l2.1 2.1M17.3 17.3l2.1 2.1M4.6 19.4l2.1-2.1M17.3 6.7l2.1-2.1"/></g>
           <g class="ic-moon"><path d="M20 14.5A8.5 8.5 0 1 1 9.5 4a7 7 0 0 0 10.5 10.5z"/></g>
           <g class="ic-auto"><circle cx="12" cy="12" r="8.5"/><path class="fill" d="M12 3.5a8.5 8.5 0 0 1 0 17z"/></g>
         </svg>
       </button>
-      <button id="moreBtn" class="tb-btn tb-action" title="Mais opções">⋯</button>
+      <button id="moreBtn" class="tb-btn tb-action tb-icon" title="Mais opções" aria-label="Mais opções">
+        <svg class="ic" viewBox="0 0 16 16" aria-hidden="true"><circle class="dot" cx="3.5" cy="8" r="1.1"/><circle class="dot" cx="8" cy="8" r="1.1"/><circle class="dot" cx="12.5" cy="8" r="1.1"/></svg>
+      </button>
       <button id="userBtn" class="tb-btn tb-user" title="Conta">
         <img id="avatar" alt="" />
       </button>
@@ -79,43 +75,55 @@
     <!-- Painel de repositórios (dropdown) -->
     <div id="repoPanel" class="dropdown hidden">
       <div class="dropdown-head">
-        <input id="repoFilter" placeholder="Filtrar repositórios" />
-        <button id="addRepoMenuBtn" class="btn primary small">Adicionar ▾</button>
+        <input id="repoFilter" placeholder="Filtrar" />
+        <button class="icon-btn refresh-btn" data-refresh-repos title="Atualizar (Ctrl+Shift+R)" aria-label="Atualizar repositórios">
+          <svg class="ic" viewBox="0 0 16 16" aria-hidden="true"><path d="M13.2 8.2a5.2 5.2 0 1 1-1.6-3.9"/><path d="M12.2 1.8v2.9H9.3"/></svg>
+        </button>
+        <button id="addRepoMenuBtn" class="btn primary small">Adicionar</button>
       </div>
       <div id="addRepoMenu" class="menu hidden">
-        <button id="cloneOpenBtn">Clonar repositório do GitHub…</button>
-        <button id="addExistingBtn">Adicionar repositório local…</button>
+        <button id="cloneOpenBtn">Clonar do GitHub…<kbd>Ctrl+O</kbd></button>
+        <button id="addExistingBtn">Pasta local…</button>
       </div>
-      <div class="dropdown-sub">Seus repositórios locais</div>
+      <div class="dropdown-sub">Locais</div>
       <ul id="repoList" class="list"></ul>
     </div>
 
     <!-- Painel de branches (dropdown) -->
     <div id="branchPanel" class="dropdown branch-dd hidden">
       <div class="dropdown-head">
-        <input id="branchFilter" placeholder="Filtrar ou criar branch" />
-        <button id="newBranchBtn" class="btn small">Nova branch</button>
+        <input id="branchFilter" placeholder="Filtrar ou criar" />
+        <button id="newBranchBtn" class="btn small">Nova</button>
       </div>
       <ul id="branchList" class="list"></ul>
     </div>
 
     <!-- Menu "mais" -->
     <div id="moreMenu" class="menu floating hidden">
-      <button data-act="pull">Pull (puxar alterações)</button>
-      <button data-act="push">Push (enviar commits)</button>
+      <button data-act="pull">Pull<kbd>Ctrl+Shift+P</kbd></button>
+      <button data-act="push">Push<kbd>Ctrl+P</kbd></button>
       <button data-act="fetch">Fetch</button>
       <hr />
-      <button data-act="folder">Abrir pasta no gerenciador de arquivos</button>
-      <button data-act="terminal">Abrir terminal aqui</button>
+      <button data-act="folder">Abrir pasta</button>
+      <button data-act="terminal">Abrir terminal</button>
       <button data-act="github">Ver no GitHub</button>
       <hr />
-      <button data-act="remove">Remover da lista (não apaga arquivos)</button>
+      <button data-act="remove" class="danger">Remover da lista</button>
+      <hr />
+      <div class="menu-row">
+        <span id="arteLabel">Arte de fundo</span>
+        <div class="seg" role="group" aria-labelledby="arteLabel">
+          <button data-arte-opt="poster" role="menuitemradio" aria-checked="true">Pôster</button>
+          <button data-arte-opt="adesivo" role="menuitemradio" aria-checked="false">Adesivo</button>
+          <button data-arte-opt="off" role="menuitemradio" aria-checked="false">Desligada</button>
+        </div>
+      </div>
     </div>
 
     <!-- Menu da conta -->
     <div id="userMenu" class="menu floating hidden">
       <div class="menu-info" id="userInfo"></div>
-      <button data-act="profile">Abrir meu perfil no GitHub</button>
+      <button data-act="profile">Perfil no GitHub</button>
       <button data-act="logout">Sair</button>
     </div>
 
@@ -128,13 +136,13 @@
         </nav>
 
         <div id="tab-changes" class="tab-body">
-          <label class="select-all"><input type="checkbox" id="selectAll" checked /> <span id="selectAllLabel">0 arquivos alterados</span></label>
+          <label class="select-all"><input type="checkbox" id="selectAll" checked /> <span id="selectAllLabel">0 arquivos</span></label>
           <ul id="fileList" class="list files"></ul>
           <div class="commit-box">
-            <input id="commitSummary" placeholder="Resumo (obrigatório)" maxlength="200" />
-            <textarea id="commitDesc" placeholder="Descrição"></textarea>
+            <input id="commitSummary" placeholder="Resumo" maxlength="200" />
+            <textarea id="commitDesc" placeholder="Descrição (opcional)"></textarea>
             <button id="commitBtn" class="btn primary wide" disabled>Commit em <b id="commitBranch">main</b></button>
-            <label class="small muted"><input type="checkbox" id="pushAfter" /> Fazer push logo depois do commit</label>
+            <label class="check-row"><input type="checkbox" id="pushAfter" /> Push depois</label>
           </div>
         </div>
 
@@ -143,36 +151,39 @@
         </div>
 
         <div id="tab-readme" class="tab-body hidden readme-side">
-          <p>Edite o <b id="readmeName">README.md</b> do projeto à direita. A pré-visualização atualiza enquanto você digita.</p>
-          <button id="readmeSave" class="btn wide">Salvar (Ctrl+S)</button>
+          <p class="file-tag mono" id="readmeName">README.md</p>
+          <button id="readmeSave" class="btn wide">Salvar <kbd>Ctrl+S</kbd></button>
           <input id="readmeMsg" placeholder="Mensagem do commit" />
-          <button id="readmeCommit" class="btn primary wide">Salvar e fazer commit</button>
-          <button id="readmeCommitPush" class="btn primary wide">Salvar, commit e push</button>
-          <button id="readmeReload" class="btn wide">Descartar e recarregar</button>
+          <button id="readmeCommit" class="btn primary wide">Salvar e commit</button>
+          <button id="readmeCommitPush" class="btn wide">Salvar, commit e push</button>
+          <button id="readmeReload" class="btn ghost wide">Descartar</button>
           <p id="readmeState" class="small muted"></p>
         </div>
       </aside>
 
       <section class="content">
-        <div id="welcome" class="welcome">
-          <div class="art" data-art="welcome"></div>
-          <div class="masthead-rule"><span class="dateline"></span><span>Primeira página</span></div>
-          <h2 class="display">Bem-vindo!</h2>
-          <p class="deck">Escolha um repositório no topo, clone um do GitHub ou adicione uma pasta local.</p>
-          <div class="welcome-actions">
-            <button id="welcomeClone" class="btn primary">Clonar repositório do GitHub</button>
-            <button id="welcomeAdd" class="btn">Adicionar repositório local</button>
+        <div id="welcome" class="empty-state">
+          <div class="topo" data-art="topo" data-seed="11"></div>
+          <div class="arte" aria-hidden="true"><img class="arte-poster" data-mode="poster" data-src="../../assets/arte-malcolm.svg" alt="" draggable="false" /><img class="arte-adesivo" data-mode="adesivo" data-src="../../assets/arte-malcolm-recorte.svg" alt="" draggable="false" /></div>
+          <div class="empty-inner">
+            <h2>Nenhum repositório</h2>
+            <div class="welcome-actions">
+              <button id="welcomeAdd" class="btn">Adicionar</button>
+              <button id="welcomeClone" class="btn primary">Clonar</button>
+            </div>
           </div>
         </div>
         <div id="diffView" class="diff hidden"></div>
-        <div id="noChanges" class="welcome hidden">
-          <div class="art" data-art="nochanges"></div>
-          <div class="masthead-rule"><span>git status</span><span>Diff vazio</span></div>
-          <h2 class="display">Nenhuma alteração local</h2>
-          <p id="noChangesHint" class="deck">Tudo em dia. Abra o projeto no VS Code para começar a editar.</p>
-          <div class="welcome-actions">
-            <button id="noChangesVscode" class="btn primary">Abrir no VS Code</button>
-            <button id="noChangesPush" class="btn hidden">Push origin</button>
+        <div id="noChanges" class="empty-state hidden">
+          <div class="topo" data-art="topo" data-seed="7"></div>
+          <div class="arte" aria-hidden="true"><img class="arte-poster" data-mode="poster" data-src="../../assets/arte-malcolm.svg" alt="" draggable="false" /><img class="arte-adesivo" data-mode="adesivo" data-src="../../assets/arte-malcolm-recorte.svg" alt="" draggable="false" /></div>
+          <div class="empty-inner">
+            <h2>Sem alterações</h2>
+            <p id="noChangesHint" class="hint">Tudo em dia.</p>
+            <div class="welcome-actions">
+              <button id="noChangesVscode" class="btn">Abrir no VS Code</button>
+              <button id="noChangesPush" class="btn primary hidden">Push origin</button>
+            </div>
           </div>
         </div>
         <div id="readmeView" class="readme hidden">
@@ -185,17 +196,24 @@
 
   <!-- Modal de clone -->
   <div id="cloneModal" class="modal hidden">
-    <div class="modal-card">
+    <div class="modal-card" role="dialog" aria-labelledby="cloneTitle">
       <div class="modal-head">
-        <h3>Clonar repositório</h3>
-        <button class="close" data-close>×</button>
+        <h3 id="cloneTitle">Clonar repositório</h3>
+        <button class="icon-btn close" data-close aria-label="Fechar">
+          <svg class="ic" viewBox="0 0 16 16" aria-hidden="true"><path d="M4 4l8 8M12 4l-8 8"/></svg>
+        </button>
       </div>
-      <input id="cloneFilter" placeholder="Filtrar seus repositórios do GitHub" />
-      <ul id="cloneList" class="list clone-list"><li class="muted">Carregando…</li></ul>
+      <div class="clone-filter-row">
+        <input id="cloneFilter" placeholder="Filtrar" />
+        <button class="icon-btn refresh-btn" data-refresh-repos title="Atualizar (Ctrl+Shift+R)" aria-label="Atualizar repositórios">
+          <svg class="ic" viewBox="0 0 16 16" aria-hidden="true"><path d="M13.2 8.2a5.2 5.2 0 1 1-1.6-3.9"/><path d="M12.2 1.8v2.9H9.3"/></svg>
+        </button>
+      </div>
+      <ul id="cloneList" class="list clone-list"><li class="empty">Carregando…</li></ul>
       <div class="clone-dest">
-        <span class="small muted">Pasta de destino:</span>
+        <svg class="ic" viewBox="0 0 16 16" aria-hidden="true"><path d="M2 4.2h4.2l1.5 1.5H14v7H2z"/></svg>
         <code id="cloneDir"></code>
-        <button id="cloneDirBtn" class="btn small">Alterar…</button>
+        <button id="cloneDirBtn" class="btn small ghost">Alterar</button>
       </div>
       <div class="modal-foot">
         <button class="btn" data-close>Cancelar</button>
@@ -204,8 +222,8 @@
     </div>
   </div>
 
-  <div id="busy" class="busy hidden"><div class="spinner"><i></i><i></i><i></i></div><span id="busyText">Trabalhando…</span></div>
-  <div id="toasts" class="toasts"></div>
+  <div id="busy" class="busy hidden"><div class="busy-card"><div class="spinner"><i></i><i></i><i></i></div><span id="busyText">Trabalhando…</span></div></div>
+  <div id="toasts" class="toasts" role="status" aria-live="polite"></div>
   <div id="fx" aria-hidden="true"></div>
 
   <script src="../../node_modules/marked/marked.min.js"></script>

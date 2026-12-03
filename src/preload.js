@@ -11,6 +11,7 @@ const channels = [
   'auth:status', 'auth:login', 'auth:fromGhCli', 'auth:logout',
   'github:repos',
   'repos:list', 'repos:select', 'repos:remove', 'repos:addExisting', 'repos:chooseCloneDir', 'repos:clone',
+  'repos:refresh',
   'git:status', 'git:diff', 'git:commit', 'git:push', 'git:pull', 'git:fetch', 'git:log', 'git:show',
   'git:branches', 'git:checkout', 'git:newBranch', 'git:discard',
   'readme:read', 'readme:write',

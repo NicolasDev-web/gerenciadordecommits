@@ -47,25 +47,35 @@
   }
   apply();
 
-  // Fonte estreita (condensada) para as manchetes: se nenhuma existir no sistema,
-  // o CSS comprime a fonte comum na horizontal para manter o visual de jornal.
-  function detectNarrow() {
-    try {
-      const c = document.createElement('canvas').getContext('2d');
-      const probe = 'MMMWWWmmmwww0123';
-      const width = (fam) => { c.font = `700 40px ${fam}`; return c.measureText(probe).width; };
-      const base = width('monospace');
-      const found = ['Liberation Sans Narrow', 'Nimbus Sans Narrow', 'Arial Narrow', 'DejaVu Sans Condensed', 'Roboto Condensed']
-        .some((f) => Math.abs(width(`"${f}", monospace`) - base) > 0.5);
-      root.classList.toggle('has-narrow', found);
-    } catch (_) { /* fica com o padrão comprimido */ }
-  }
-
   document.addEventListener('DOMContentLoaded', () => {
-    detectNarrow();
     apply();
     document.querySelectorAll('[data-theme-toggle]').forEach((b) => b.addEventListener('click', cycle));
   });
 
-  window.Theme = { set, cycle, get: () => pref, effective };
+  // Arte de fundo (colagem no login e nas telas vazias): 'poster' | 'adesivo' | 'off'.
+  // Desligada, a imagem nem carrega: o src só é posto no <img> do modo ativo.
+  const ART_KEY = 'mgd-arte';
+  const ART_MODES = ['poster', 'adesivo', 'off'];
+  let art = 'poster';
+  try {
+    const v = localStorage.getItem(ART_KEY);
+    if (v === '0') { art = 'off'; localStorage.setItem(ART_KEY, 'off'); } // valor antigo (liga/desliga)
+    else if (ART_MODES.includes(v)) art = v;
+  } catch (_) { /* ignora */ }
+  function applyArt() {
+    root.dataset.arte = art;
+    document.querySelectorAll('.arte img[data-mode]').forEach((img) => {
+      if (img.dataset.mode === art && !img.getAttribute('src')) img.src = img.dataset.src;
+    });
+    document.querySelectorAll('[data-arte-opt]').forEach((b) => b.setAttribute('aria-checked', String(b.dataset.arteOpt === art)));
+  }
+  function setArt(mode) {
+    art = ART_MODES.includes(mode) ? mode : 'poster';
+    try { if (art === 'poster') localStorage.removeItem(ART_KEY); else localStorage.setItem(ART_KEY, art); } catch (_) { /* ignora */ }
+    applyArt();
+  }
+  applyArt();
+  document.addEventListener('DOMContentLoaded', applyArt);
+
+  window.Theme = { set, cycle, get: () => pref, effective, art: { get: () => art, set: setArt } };
 })();
