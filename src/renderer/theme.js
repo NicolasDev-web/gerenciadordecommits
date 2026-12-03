@@ -52,11 +52,14 @@
     document.querySelectorAll('[data-theme-toggle]').forEach((b) => b.addEventListener('click', cycle));
   });
 
-  // Arte de fundo (colagem no login e nas telas vazias): 'poster' | 'adesivo' | 'off'.
-  // Desligada, a imagem nem carrega: o src só é posto no <img> do modo ativo.
+  // Arte de fundo (login e telas vazias):
+  // 'colagem' | 'colagem-sutil' (cena gerada em art.js) | 'poster' | 'adesivo' | 'off'.
+  // Só o modo ativo carrega algo: o src só é posto no <img> do modo ativo e a
+  // colagem só é gerada (e só busca o recorte da foto) nos modos de colagem.
   const ART_KEY = 'mgd-arte';
-  const ART_MODES = ['poster', 'adesivo', 'off'];
-  let art = 'poster';
+  const ART_MODES = ['colagem', 'colagem-sutil', 'poster', 'adesivo', 'off'];
+  const ART_DEFAULT = 'colagem';
+  let art = ART_DEFAULT;
   try {
     const v = localStorage.getItem(ART_KEY);
     if (v === '0') { art = 'off'; localStorage.setItem(ART_KEY, 'off'); } // valor antigo (liga/desliga)
@@ -70,8 +73,9 @@
     document.querySelectorAll('[data-arte-opt]').forEach((b) => b.setAttribute('aria-checked', String(b.dataset.arteOpt === art)));
   }
   function setArt(mode) {
-    art = ART_MODES.includes(mode) ? mode : 'poster';
-    try { if (art === 'poster') localStorage.removeItem(ART_KEY); else localStorage.setItem(ART_KEY, art); } catch (_) { /* ignora */ }
+    art = ART_MODES.includes(mode) ? mode : ART_DEFAULT;
+    // grava sempre a escolha explícita: uma mudança futura de padrão não a sobrescreve
+    try { localStorage.setItem(ART_KEY, art); } catch (_) { /* ignora */ }
     applyArt();
   }
   applyArt();

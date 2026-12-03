@@ -265,6 +265,10 @@ svg.art .tp-major { stroke: var(--topo-major); }
 }
 .menu .seg button:hover { background: var(--hover); color: var(--text); }
 .menu .seg button[aria-checked="true"] { background: var(--surface); color: var(--text); box-shadow: 0 0 0 1px var(--border-2); }
+/* arte de fundo: 5 opções em 2 linhas — Colagem · Sutil / Pôster · Adesivo · Desligada */
+.seg-arte { display: grid; grid-template-columns: repeat(6, 1fr); }
+.seg-arte button { grid-column: span 2; }
+.seg-arte button:nth-child(-n+2) { grid-column: span 3; }
 .menu hr { border: 0; border-top: 1px solid var(--border); margin: 4px 0; width: 100%; }
 .menu-info { padding: 8px 10px; border-bottom: 1px solid var(--border); margin-bottom: 4px; }
 #addRepoMenu { position: absolute; right: 10px; top: 46px; transform-origin: top right; }
@@ -348,7 +352,8 @@ svg.art .tp-major { stroke: var(--topo-major); }
 
 /* =====================================================================
    Arte de fundo (colagem) — só login e telas vazias.
-   html[data-arte] = poster | adesivo | off (theme.js). Desligada, nada carrega.
+   html[data-arte] = colagem | colagem-sutil | poster | adesivo | off (theme.js).
+   Desligada, nada carrega.
    --u = 1% da altura da área (vh no login, cqh nas telas vazias)
    ===================================================================== */
 #login { --u: 1vh; }
@@ -381,9 +386,75 @@ svg.art .tp-major { stroke: var(--topo-major); }
 .arte .arte-adesivo { filter: drop-shadow(0 8px 14px rgba(40, 24, 8, .2)); }
 :root[data-theme="dark"] .arte .arte-adesivo { filter: brightness(.86) drop-shadow(0 10px 18px rgba(0, 0, 0, .45)); }
 
-/* telas estreitas: a arte some */
-@media (max-aspect-ratio: 1/1) { #login .arte { display: none; } }
-@container (max-aspect-ratio: 1/1) { .empty-state .arte { display: none; } }
+/* colagem | colagem-sutil: estrelas de papel, rasgos teal, recorte da foto e
+   curvas de nível num SVG só, gerado por art.js (collage) no tamanho da área.
+   As curvas contornam as peças como relevo; um grão único cobre tudo.
+   Enquanto ativa, substitui a topografia (.topo) e o pôster/adesivo (.arte). */
+.colagem { position: absolute; inset: 0; z-index: 1; pointer-events: none; overflow: hidden; display: none; animation: cg-in 1.1s var(--ease) both; }
+.colagem svg { display: block; width: 100%; height: 100%; }
+@keyframes cg-in { from { opacity: 0; } }
+:root:is([data-arte="colagem"], [data-arte="colagem-sutil"]) .colagem { display: block; }
+:root:is([data-arte="colagem"], [data-arte="colagem-sutil"]) .topo,
+:root:is([data-arte="colagem"], [data-arte="colagem-sutil"]) .arte { display: none; }
+/* telas vazias: o texto cede um pouco de espaço à direita para a colagem */
+:root:is([data-arte="colagem"], [data-arte="colagem-sutil"]) .empty-state .empty-inner { margin-right: 26cqh; }
+
+svg.art-colagem use { fill: none; stroke-width: 1; stroke-linejoin: round; stroke-linecap: round; }
+svg.art-colagem .cg-mi { stroke: var(--topo-minor); }
+svg.art-colagem .cg-ma { stroke: var(--topo-major); }
+svg.art-colagem .cg-mi.cg-on { stroke: var(--cg-line-on); }
+svg.art-colagem .cg-ma.cg-on { stroke: var(--cg-line-on-2); }
+svg.art-colagem .cg-teal { fill: var(--cg-teal); }
+svg.art-colagem .cg-fiber { fill: var(--cg-fiber); }
+svg.art-colagem .cg-o { fill: var(--cg-orange); }
+svg.art-colagem .cg-s { fill: var(--cg-sand); }
+svg.art-colagem .cg-shadow { flood-color: var(--cg-shadow); flood-opacity: 1; }
+svg.art-colagem .cg-dot { fill: var(--cg-dot); }
+svg.art-colagem .cg-dots-on { opacity: .5; }
+svg.art-colagem .cg-grain { opacity: var(--cg-grain); }
+svg.art-colagem .cg-photo { filter: var(--cg-photo); }
+svg.art-colagem .cg-fold-d { stop-color: #000; stop-opacity: var(--cg-fold-d); }
+svg.art-colagem .cg-fold-l { stop-color: #fff; stop-opacity: var(--cg-fold-l); }
+
+/* colagem (expressiva): cores cheias do pôster, retícula e dobra no papel teal */
+.colagem {
+  --cg-teal: #3a5a4f; --cg-fiber: #f3ecda; --cg-orange: #bd5f19; --cg-sand: #d2b58d;
+  --cg-line-on: rgba(230, 220, 184, .16); --cg-line-on-2: rgba(230, 220, 184, .3);
+  --cg-shadow: rgba(60, 38, 12, .26); --cg-dot: rgba(42, 33, 24, .32); --cg-grain: .2;
+  --cg-photo: none; --cg-fold-d: .16; --cg-fold-l: .12;
+}
+:root[data-theme="dark"] .colagem {
+  --cg-teal: #2c463d; --cg-fiber: #9c8f73; --cg-orange: #a24f17; --cg-sand: #a68e6a;
+  --cg-line-on: rgba(230, 220, 184, .09); --cg-line-on-2: rgba(230, 220, 184, .2);
+  --cg-shadow: rgba(0, 0, 0, .5); --cg-dot: rgba(10, 6, 2, .4); --cg-grain: .16;
+  --cg-photo: brightness(.84) saturate(.9); --cg-fold-d: .22; --cg-fold-l: .035;
+}
+/* colagem-sutil: papéis claros e pouco saturados, poucas peças */
+:root[data-arte="colagem-sutil"] .colagem {
+  --cg-teal: #cdd2b8; --cg-fiber: #f8f2e2; --cg-orange: #d4864c; --cg-sand: #dfc9a3;
+  --cg-line-on: rgba(58, 90, 79, .2); --cg-line-on-2: rgba(58, 90, 79, .34);
+  --cg-shadow: rgba(70, 48, 20, .14); --cg-dot: rgba(42, 33, 24, .3); --cg-grain: .16;
+  --topo-minor: rgba(86, 68, 46, .16); --topo-major: rgba(58, 90, 79, .32);
+  --cg-photo: none;
+}
+:root[data-theme="dark"][data-arte="colagem-sutil"] .colagem {
+  --cg-teal: #25342d; --cg-fiber: #4a4134; --cg-orange: #743b15; --cg-sand: #54452f;
+  --cg-line-on: rgba(210, 181, 141, .1); --cg-line-on-2: rgba(143, 164, 142, .26);
+  --cg-shadow: rgba(0, 0, 0, .42); --cg-dot: rgba(0, 0, 0, .35); --cg-grain: .13;
+  --topo-minor: rgba(210, 181, 141, .12); --topo-major: rgba(127, 150, 128, .32);
+  --cg-photo: brightness(.8) saturate(.85);
+}
+
+/* telas estreitas: a arte some (e, nos modos de colagem, volta a topografia) */
+@media (max-aspect-ratio: 1/1) {
+  #login .arte, #login .colagem { display: none !important; }
+  :root:is([data-arte="colagem"], [data-arte="colagem-sutil"]) #login .topo { display: block; }
+}
+@container (max-aspect-ratio: 1/1) {
+  .empty-state .arte, .empty-state .colagem { display: none !important; }
+  :root:is([data-arte="colagem"], [data-arte="colagem-sutil"]) .empty-state .topo { display: block; }
+  :root:is([data-arte="colagem"], [data-arte="colagem-sutil"]) .empty-state .empty-inner { margin-right: 0; }
+}
 
 /* ---------- diff ---------- */
 .diff { flex: 1; overflow: auto; font-family: var(--mono); font-size: 12px; user-select: text; background: var(--surface); }
@@ -550,7 +621,7 @@ svg.art .fx-code.acc { fill: var(--accent); opacity: .8; }
 
 @media (prefers-reduced-motion: reduce) {
   *, *::before, *::after { transition-duration: 0s !important; }
-  .toast, .dropdown, .menu, .modal, .modal-card, .busy, .busy-card, .login-card, .empty-inner, #login .topo, .arte, .refresh-btn.spinning .ic { animation: none !important; }
+  .toast, .dropdown, .menu, .modal, .modal-card, .busy, .busy-card, .login-card, .empty-inner, #login .topo, .arte, .colagem, .refresh-btn.spinning .ic { animation: none !important; }
   .spinner i { animation: none !important; opacity: 1; transform: scale(.55); }
   .spinner i:nth-child(2) { transform: scale(.8); opacity: .6; }
   .spinner i:nth-child(3) { transform: scale(1); opacity: .3; }

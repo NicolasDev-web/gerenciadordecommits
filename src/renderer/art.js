@@ -120,6 +120,202 @@
     return out;
   }
 
+  // ------------------------------------------------------------ colagem integrada
+  // Estrelas de papel, rasgos teal e o recorte de Malcolm X desenhados no MESMO
+  // SVG das curvas de nível: o relevo sobe em volta de cada peça (as curvas
+  // contornam estrelas e foto, como morros) e um grão único cobre tudo.
+  // Geometria em px do contêiner (refeita quando ele muda de tamanho);
+  // cores só por variáveis CSS (--cg-*), então o tema troca sem redesenhar.
+  // Variante: 'g' = html[data-arte="colagem"] (expressiva) | 'f' = "colagem-sutil".
+  // Em qualquer outro modo nada é gerado (e o recorte da foto nem carrega).
+  const COLLAGE_MODES = { colagem: 'g', 'colagem-sutil': 'f' };
+  const PHOTO = { src: '../../assets/arte-malcolm-recorte.svg', ar: 950 / 1320 };
+  let cgN = 0;
+  const pathD = (pts) => 'M' + pts.map((p) => `${r1(p[0])} ${r1(p[1])}`).join('L') + 'Z';
+  function jag(r, pts, step, amp) { // subdivide e desloca na normal: corte de tesoura
+    const out = [];
+    for (let i = 0; i < pts.length; i++) {
+      const [x0, y0] = pts[i], [x1, y1] = pts[(i + 1) % pts.length];
+      const L = Math.hypot(x1 - x0, y1 - y0) || 1, n = Math.max(1, Math.round(L / step));
+      const nx = -(y1 - y0) / L, ny = (x1 - x0) / L;
+      for (let k = 0; k < n; k++) {
+        const t = k / n, j = k ? (r() * 2 - 1) * amp : 0;
+        out.push([x0 + (x1 - x0) * t + nx * j, y0 + (y1 - y0) * t + ny * j]);
+      }
+    }
+    return out;
+  }
+  function burstPts(r, cx, cy, R, n, rot, ratio = 0.44, wob = 0.22) {
+    const pts = [];
+    for (let i = 0; i < n * 2; i++) {
+      const a = rot + (Math.PI * i) / n + (r() * 2 - 1) * (Math.PI / n) * 0.25;
+      const rr = (i % 2 ? R * ratio : R) * (1 + (r() * 2 - 1) * wob);
+      pts.push([cx + Math.cos(a) * rr, cy + Math.sin(a) * rr]);
+    }
+    return jag(r, pts, Math.max(6, R / 20), Math.max(1, R / 120));
+  }
+  // rasgo de papel: ondas largas (mão puxando) + fibras curtas
+  function tornPts(r, anchors, step, wave, fib) {
+    const out = [];
+    for (let i = 0; i < anchors.length; i++) {
+      const [x0, y0] = anchors[i], [x1, y1] = anchors[(i + 1) % anchors.length];
+      const L = Math.hypot(x1 - x0, y1 - y0) || 1, n = Math.max(1, Math.round(L / step));
+      const nx = -(y1 - y0) / L, ny = (x1 - x0) / L;
+      const ph = r() * 6.28, f = 1 + r() * 2.2, ph2 = r() * 6.28;
+      for (let k = 0; k < n; k++) {
+        const t = k / n, env = Math.sin(Math.PI * t);
+        const j = env * wave * (Math.sin(t * f * Math.PI + ph) + 0.45 * Math.sin(t * f * 3.7 * Math.PI + ph2))
+          + (k ? (r() * 2 - 1) * fib : 0);
+        out.push([x0 + (x1 - x0) * t + nx * j, y0 + (y1 - y0) * t + ny * j]);
+      }
+    }
+    return out;
+  }
+
+  // relaxamento (média com os vizinhos, n passadas): arredonda os cantos em "V"
+  // que o marching squares deixa nas selas, onde duas curvas quase se tocam
+  function relax(p, n = 8) {
+    if (p.length < 4) return p;
+    const closed = p[0][0] === p[p.length - 1][0] && p[0][1] === p[p.length - 1][1];
+    let a = closed ? p.slice(0, -1) : p.slice();
+    const m = a.length;
+    n = Math.min(n, Math.floor(m / 6)); // anéis pequenos quase não encolhem
+    for (let k = 0; k < n; k++) {
+      a = a.map((q, i) => {
+        if (!closed && (i === 0 || i === m - 1)) return q;
+        const b = a[(i - 1 + m) % m], c = a[(i + 1) % m];
+        return [(b[0] + 2 * q[0] + c[0]) / 4, (b[1] + 2 * q[1] + c[1]) / 4];
+      });
+    }
+    if (closed) a.push(a[0]);
+    return a;
+  }
+  // safe = retângulo do conteúdo (cartão de login / texto da tela vazia) em px do contêiner
+  function collagePlan(W, H, v, safe) {
+    const u = H / 100, G = v === 'g';
+    const mh = (G ? 55 : 49) * u, mw = mh * PHOTO.ar;
+    const mx = W - mw - Math.max(4 * u, W * 0.045), my = H - mh - (G ? 5 : 4.5) * u;
+    const photo = { x: mx, y: my, w: mw, h: mh, rot: G ? -2.5 : -1.5 };
+    // não encostar no conteúdo: encolhe a estrela até o círculo externo (R·1,2) sair da folga
+    const gap = 3 * u;
+    const clear = (s) => {
+      if (!safe) return s;
+      for (let i = 0; i < 40; i++) {
+        const dx = Math.max(safe.x - gap - s.x, 0, s.x - (safe.x + safe.w + gap));
+        const dy = Math.max(safe.y - gap - s.y, 0, s.y - (safe.y + safe.h + gap));
+        if (Math.hypot(dx, dy) >= s.R * 1.2 || s.R < 4 * u) break;
+        s.R *= 0.94;
+      }
+      return s;
+    };
+    // c: o = laranja, s = areia;  dots: retícula na metade de baixo
+    const stars = [
+      { x: mx + mw * 0.3, y: my + mh * 0.1, R: mh * (G ? 0.4 : 0.33), n: 11, c: 'o', rot: 0.3, dots: G },
+      { x: W - 1 * u, y: H + 2 * u, R: (G ? 27 : 21) * u, n: 9, c: 's', rot: 0.9 },
+      { x: 3 * u, y: 5 * u, R: (G ? 27 : 17) * u, n: G ? 11 : 10, c: G ? 'o' : 's', rot: 0.1, dots: G },
+    ];
+    if (G) stars.push(
+      { x: -2 * u, y: H * 0.86, R: 21 * u, n: 9, c: 's', rot: 1.4 },
+      { x: W - 15 * u, y: 11 * u, R: 5 * u, n: 8, c: 's', rot: 0.5 });
+    else stars.push({ x: W * 0.1, y: H * 0.8, R: 3.6 * u, n: 8, c: 'o', rot: 0.4 });
+    stars.forEach(clear);
+    const patches = [[ // âncoras do rasgo; o que cai fora da tela não importa
+      [mx - (G ? 13 : 8) * u, H + 6 * u], [mx - (G ? 10 : 6) * u, my + mh * (G ? 0.4 : 0.52)],
+      [mx + mw * 0.55, my + mh * (G ? 0.1 : 0.3)], [W + 6 * u, my - (G ? 12 : 3) * u], [W + 6 * u, H + 6 * u],
+    ]];
+    if (G) patches.push([[-6 * u, -6 * u], [32 * u, -6 * u], [26 * u, 14 * u], [9 * u, 31 * u], [-6 * u, 36 * u]]);
+    return { u, photo, stars, patches };
+  }
+
+  function collageField(seed, W, H, plan) {
+    const base = field(seed);
+    const p = plan.photo;
+    const u = plan.u; // estrelas pequenas: poucos anéis largos (não vira alvo)
+    const bumps = plan.stars.map((s) => [s.x / H, s.y / H, Math.max(s.R, 7 * u) / H, Math.min(1, Math.max(0.27, (s.R / (14 * u)) ** 1.5))]);
+    bumps.push([(p.x + p.w * 0.5) / H, (p.y + p.h * 0.45) / H, (p.h * 0.5) / H, 1.15]);
+    const cx = W / 2 / H;
+    return (x, y) => {
+      const dc = ((x - cx) / 0.42) ** 2 + ((y - 0.5) / 0.32) ** 2;
+      let z = base(x, y) * (1 - 0.6 * Math.exp(-dc * 1.4)); // planície calma no centro
+      for (const [bx, by, s, a] of bumps) z += a * 2 * Math.exp(-((x - bx) ** 2 + (y - by) ** 2) / (2 * s * s));
+      return z;
+    };
+  }
+
+  function collage(W, H, v, seed, safe) {
+    const id = `cg${++cgN}`, G = v === 'g', r = rng(seed * 131 + (G ? 17 : 3));
+    const plan = collagePlan(W, H, v, safe), { u, photo: p } = plan;
+    const lines = contours(collageField(seed, W, H, plan), W, H, 10, G ? 30 : 26).filter((c) => c.pts.length > 4);
+    let minor = '', major = '';
+    for (const c of lines) { const d = smooth(relax(c.pts)); if (c.n % 5 === 0) major += d; else minor += d; }
+    const patches = plan.patches.map((a) => pathD(tornPts(r, a, 7, 1.3 * u, 1.3)));
+    const stars = plan.stars.map((s) => ({ ...s, d: pathD(burstPts(r, s.x, s.y, s.R, s.n, s.rot)) }));
+    const sh = Math.max(3, u * 0.6);
+    const topoUse = (cls) => `<use href="#${id}-mi" class="cg-mi ${cls}"/><use href="#${id}-ma" class="cg-ma ${cls}"/>`;
+    const dotsFor = (s) => `<g clip-path="url(#${id}-st${stars.indexOf(s)})"><rect x="${r1(s.x - s.R)}" y="${r1(s.y)}" width="${r1(s.R * 2)}" height="${r1(s.R)}" fill="url(#${id}-dots)" mask="url(#${id}-fadeDown)"/></g>`;
+    const body = `
+<defs>
+  <path id="${id}-mi" d="${minor}"/><path id="${id}-ma" d="${major}"/>
+  <filter id="${id}-paper" x="-8%" y="-8%" width="116%" height="116%">
+    <feTurbulence type="fractalNoise" baseFrequency=".08" numOctaves="2" seed="4" result="n"/>
+    <feDisplacementMap in="SourceGraphic" in2="n" scale="4" result="r"/>
+    <feGaussianBlur in="r" stdDeviation="${r1(sh * 0.5)}" result="b"/>
+    <feOffset in="b" dx="${r1(sh * 0.8)}" dy="${r1(sh * 1.15)}" result="o"/>
+    <feFlood class="cg-shadow"/>
+    <feComposite in2="o" operator="in" result="s"/>
+    <feMerge><feMergeNode in="s"/><feMergeNode in="r"/></feMerge>
+  </filter>
+  <filter id="${id}-grain" x="0" y="0" width="100%" height="100%">
+    <feTurbulence type="fractalNoise" baseFrequency=".62" numOctaves="2" seed="7" result="n"/>
+    <feColorMatrix in="n" type="matrix" values="0 0 0 0 .07  0 0 0 0 .05  0 0 0 0 .03  2.4 0 0 0 -1.25" result="dark"/>
+    <feColorMatrix in="n" type="matrix" values="0 0 0 0 1  0 0 0 0 .97  0 0 0 0 .9  0 -2.4 0 0 1.05" result="light"/>
+    <feMerge><feMergeNode in="dark"/><feMergeNode in="light"/></feMerge>
+  </filter>
+  <radialGradient id="${id}-calmG" cx=".5" cy=".5" r=".5">
+    <stop offset="0" stop-color="#fff" stop-opacity=".12"/><stop offset=".42" stop-color="#fff" stop-opacity=".3"/><stop offset=".9" stop-color="#fff"/>
+  </radialGradient>
+  <mask id="${id}-calm" maskUnits="userSpaceOnUse" x="0" y="0" width="${W}" height="${H}"><rect width="${W}" height="${H}" fill="url(#${id}-calmG)"/></mask>
+  <linearGradient id="${id}-fadeDownG" x1="0" x2="0" y1="0" y2="1"><stop offset="0" stop-color="#fff" stop-opacity="0"/><stop offset=".35" stop-color="#fff" stop-opacity=".9"/><stop offset="1" stop-color="#fff"/></linearGradient>
+  <mask id="${id}-fadeDown" maskContentUnits="objectBoundingBox"><rect width="1" height="1" fill="url(#${id}-fadeDownG)"/></mask>
+  <pattern id="${id}-dots" width="6" height="6" patternUnits="userSpaceOnUse" patternTransform="rotate(18)"><circle class="cg-dot" cx="3" cy="3" r="1.25"/></pattern>
+  <clipPath id="${id}-patch">${patches.map((d) => `<path d="${d}"/>`).join('')}</clipPath>
+  ${stars.map((s, i) => `<clipPath id="${id}-st${i}"><path d="${s.d}"/></clipPath>`).join('')}
+  <linearGradient id="${id}-foldH" x1="0" x2="0" y1="0" y2="1"><stop offset="0" stop-color="#000" stop-opacity="0"/><stop offset=".48" class="cg-fold-d"/><stop offset=".5" class="cg-fold-l"/><stop offset="1" stop-color="#fff" stop-opacity="0"/></linearGradient>
+</defs>
+<g mask="url(#${id}-calm)">${topoUse('')}</g>
+<g filter="url(#${id}-paper)">${patches.map((d) => `<path class="cg-fiber" d="${d}" transform="translate(${r1(-0.45 * u)} ${r1(-0.35 * u)})"/><path class="cg-teal" d="${d}"/>`).join('')}</g>
+<g clip-path="url(#${id}-patch)">${topoUse('cg-on')}${G ? `<rect x="${r1(p.x - 20 * u)}" y="${r1(p.y + p.h * 0.45)}" width="${r1(W - p.x + 20 * u)}" height="${r1(H)}" fill="url(#${id}-dots)" class="cg-dots-on" mask="url(#${id}-fadeDown)"/>` : ''}
+  ${G ? `${[17 * u, p.y + p.h * 0.64].map((y) => `<rect class="cg-fold" y="${r1(y - 30)}" width="${W}" height="60" fill="url(#${id}-foldH)"/>`).join('')}` : ''}</g>
+${stars.map((s) => `<g filter="url(#${id}-paper)"><path class="cg-${s.c}" d="${s.d}"/></g>${s.dots ? dotsFor(s) : ''}`).join('')}
+<image class="cg-photo" href="${PHOTO.src}" x="${r1(p.x)}" y="${r1(p.y)}" width="${r1(p.w)}" height="${r1(p.h)}" transform="rotate(${p.rot} ${r1(p.x + p.w / 2)} ${r1(p.y + p.h / 2)})"/>
+<rect class="cg-grain" width="${W}" height="${H}" filter="url(#${id}-grain)"/>`;
+    return svg(`0 0 ${W} ${H}`, body, `art-colagem cg-${v}`, `width="${W}" height="${H}"`);
+  }
+
+  function mountCollage(el) {
+    let last = '', t;
+    const content = () => el.parentElement && el.parentElement.querySelector('.login-card, .empty-inner');
+    const draw = () => {
+      const v = COLLAGE_MODES[document.documentElement.dataset.arte];
+      if (!v) { if (last) { el.textContent = ''; last = ''; } return; } // saiu da colagem: limpa
+      const W = Math.round(el.clientWidth), H = Math.round(el.clientHeight);
+      const c = content();
+      const key = `${W}x${H}:${v}:${c ? `${c.offsetLeft},${c.offsetTop},${c.offsetWidth},${c.offsetHeight}` : ''}`;
+      if (!W || !H || key === last) return;
+      last = key;
+      const safe = c && c.offsetWidth ? { x: c.offsetLeft, y: c.offsetTop, w: c.offsetWidth, h: c.offsetHeight } : null;
+      el.innerHTML = collage(W, H, v, +(el.dataset.seed || 1), safe);
+    };
+    el.cgDraw = draw;
+    const ro = new ResizeObserver(() => { clearTimeout(t); t = setTimeout(draw, last ? 140 : 0); });
+    ro.observe(el);
+    if (content()) ro.observe(content());
+    draw();
+  }
+  // troca ao vivo pelo menu (theme.js muda html[data-arte])
+  new MutationObserver(() => document.querySelectorAll('[data-art="colagem"]').forEach((el) => el.cgDraw && el.cgDraw()))
+    .observe(document.documentElement, { attributes: true, attributeFilter: ['data-arte'] });
+
   // ------------------------------------------------------------ marca e ícones
   function brand() {
     return svg('0 0 24 24', `
@@ -140,8 +336,9 @@
   const SCENES = { brand };
   function mount(root = document) {
     root.querySelectorAll('[data-art]').forEach((el) => {
-      if (el.firstElementChild) return;
-      if (el.dataset.art === 'topo') el.innerHTML = topo(+(el.dataset.seed || 1));
+      if (el.firstElementChild || el.cgDraw) return;
+      if (el.dataset.art === 'colagem') mountCollage(el);
+      else if (el.dataset.art === 'topo') el.innerHTML = topo(+(el.dataset.seed || 1));
       else if (SCENES[el.dataset.art]) el.innerHTML = SCENES[el.dataset.art]();
     });
   }
