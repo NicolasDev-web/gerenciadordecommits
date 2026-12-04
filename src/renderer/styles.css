@@ -272,6 +272,7 @@ svg.art .tp-major { stroke: var(--topo-major); }
 .seg-arte { display: grid; grid-template-columns: repeat(6, 1fr); }
 .seg-arte button { grid-column: span 2; }
 .seg-arte button:nth-child(-n+2) { grid-column: span 3; }
+.seg-arte-tema { display: grid; grid-template-columns: repeat(3, 1fr); }
 .menu hr { border: 0; border-top: 1px solid var(--border); margin: 4px 0; width: 100%; }
 .menu-info { padding: 8px 10px; border-bottom: 1px solid var(--border); margin-bottom: 4px; }
 #addRepoMenu { position: absolute; right: 10px; top: 46px; transform-origin: top right; }
@@ -418,6 +419,13 @@ svg.art-colagem .cg-grain { opacity: var(--cg-grain); }
 svg.art-colagem .cg-photo { filter: var(--cg-photo); }
 svg.art-colagem .cg-fold-d { stop-color: #000; stop-opacity: var(--cg-fold-d); }
 svg.art-colagem .cg-fold-l { stop-color: #fff; stop-opacity: var(--cg-fold-l); }
+/* temas de mapa (Fortaleza, Guajeru): ruas no lugar das curvas, água e o bairro em laranja */
+svg.art-colagem.cg-mapa use.cg-ma { stroke-width: 1.7; }
+svg.art-colagem .cg-agua { fill: var(--cg-sea); }
+svg.art-colagem .cg-agua-dots { opacity: .3; }
+svg.art-colagem .cg-rio { fill: none; stroke: var(--cg-rio); stroke-width: 1.4; stroke-linecap: round; stroke-linejoin: round; }
+svg.art-colagem .cg-dest-fill { fill: var(--cg-orange); fill-opacity: .6; }
+svg.art-colagem .cg-dest-line { fill: none; stroke: var(--cg-orange); stroke-width: 2.4; stroke-dasharray: 7 5; stroke-opacity: .8; }
 
 /* colagem (expressiva): cores cheias do pôster, retícula e dobra no papel teal */
 .colagem {
@@ -425,12 +433,14 @@ svg.art-colagem .cg-fold-l { stop-color: #fff; stop-opacity: var(--cg-fold-l); }
   --cg-line-on: rgba(230, 220, 184, .16); --cg-line-on-2: rgba(230, 220, 184, .3);
   --cg-shadow: rgba(60, 38, 12, .26); --cg-dot: rgba(42, 33, 24, .32); --cg-grain: .2;
   --cg-photo: none; --cg-fold-d: .16; --cg-fold-l: .12;
+  --cg-sea: rgba(58, 90, 79, .26); --cg-rio: rgba(58, 90, 79, .45);
 }
 :root[data-theme="dark"] .colagem {
   --cg-teal: #2c463d; --cg-fiber: #9c8f73; --cg-orange: #a24f17; --cg-sand: #a68e6a;
   --cg-line-on: rgba(230, 220, 184, .09); --cg-line-on-2: rgba(230, 220, 184, .2);
   --cg-shadow: rgba(0, 0, 0, .5); --cg-dot: rgba(10, 6, 2, .4); --cg-grain: .16;
   --cg-photo: brightness(.84) saturate(.9); --cg-fold-d: .22; --cg-fold-l: .035;
+  --cg-sea: rgba(97, 130, 112, .22); --cg-rio: rgba(127, 150, 128, .36);
 }
 /* colagem-sutil: papéis claros e pouco saturados, poucas peças */
 :root[data-arte="colagem-sutil"] .colagem {
@@ -438,14 +448,14 @@ svg.art-colagem .cg-fold-l { stop-color: #fff; stop-opacity: var(--cg-fold-l); }
   --cg-line-on: rgba(58, 90, 79, .2); --cg-line-on-2: rgba(58, 90, 79, .34);
   --cg-shadow: rgba(70, 48, 20, .14); --cg-dot: rgba(42, 33, 24, .3); --cg-grain: .16;
   --topo-minor: rgba(86, 68, 46, .16); --topo-major: rgba(58, 90, 79, .32);
-  --cg-photo: none;
+  --cg-photo: none; --cg-sea: rgba(58, 90, 79, .16); --cg-rio: rgba(58, 90, 79, .32);
 }
 :root[data-theme="dark"][data-arte="colagem-sutil"] .colagem {
   --cg-teal: #25342d; --cg-fiber: #4a4134; --cg-orange: #743b15; --cg-sand: #54452f;
   --cg-line-on: rgba(210, 181, 141, .1); --cg-line-on-2: rgba(143, 164, 142, .26);
   --cg-shadow: rgba(0, 0, 0, .42); --cg-dot: rgba(0, 0, 0, .35); --cg-grain: .13;
   --topo-minor: rgba(210, 181, 141, .12); --topo-major: rgba(127, 150, 128, .32);
-  --cg-photo: brightness(.8) saturate(.85);
+  --cg-photo: brightness(.8) saturate(.85); --cg-sea: rgba(127, 150, 128, .14); --cg-rio: rgba(127, 150, 128, .28);
 }
 
 /* telas estreitas: a arte some (e, nos modos de colagem, volta a topografia) */

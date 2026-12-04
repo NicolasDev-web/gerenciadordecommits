@@ -13,7 +13,7 @@
   <section id="login" class="screen hidden">
     <div class="topo" data-art="topo" data-seed="3"></div>
     <div class="colagem" data-art="colagem" data-seed="3" aria-hidden="true"></div>
-    <div class="arte" aria-hidden="true"><img class="arte-poster" data-mode="poster" data-src="../../assets/arte-malcolm.svg" alt="" draggable="false" /><img class="arte-adesivo" data-mode="adesivo" data-src="../../assets/arte-malcolm-recorte.svg" alt="" draggable="false" /></div>
+    <div class="arte" aria-hidden="true"><img class="arte-poster" data-mode="poster" alt="" draggable="false" /><img class="arte-adesivo" data-mode="adesivo" alt="" draggable="false" /></div>
     <button id="loginThemeBtn" class="icon-btn theme-btn" data-theme-toggle type="button">
       <svg class="theme-ic" viewBox="0 0 24 24" aria-hidden="true">
         <g class="ic-sun"><circle cx="12" cy="12" r="4.5"/><path d="M12 1.5v3M12 19.5v3M1.5 12h3M19.5 12h3M4.6 4.6l2.1 2.1M17.3 17.3l2.1 2.1M4.6 19.4l2.1-2.1M17.3 6.7l2.1-2.1"/></g>
@@ -114,6 +114,14 @@
       <button data-act="remove" class="danger">Remover da lista</button>
       <hr />
       <div class="menu-row">
+        <span id="arteTemaLabel">Tema da arte</span>
+        <div class="seg seg-arte-tema" role="group" aria-labelledby="arteTemaLabel">
+          <button data-arte-tema-opt="malcolm" role="menuitemradio" aria-checked="true">Malcolm X</button>
+          <button data-arte-tema-opt="fortaleza" role="menuitemradio" aria-checked="false">Fortaleza</button>
+          <button data-arte-tema-opt="guajeru" role="menuitemradio" aria-checked="false">Guajeru</button>
+        </div>
+      </div>
+      <div class="menu-row">
         <span id="arteLabel">Arte de fundo</span>
         <div class="seg seg-arte" role="group" aria-labelledby="arteLabel">
           <button data-arte-opt="colagem" role="menuitemradio" aria-checked="true">Colagem</button>
@@ -171,7 +179,7 @@
         <div id="welcome" class="empty-state">
           <div class="topo" data-art="topo" data-seed="11"></div>
           <div class="colagem" data-art="colagem" data-seed="11" aria-hidden="true"></div>
-          <div class="arte" aria-hidden="true"><img class="arte-poster" data-mode="poster" data-src="../../assets/arte-malcolm.svg" alt="" draggable="false" /><img class="arte-adesivo" data-mode="adesivo" data-src="../../assets/arte-malcolm-recorte.svg" alt="" draggable="false" /></div>
+          <div class="arte" aria-hidden="true"><img class="arte-poster" data-mode="poster" alt="" draggable="false" /><img class="arte-adesivo" data-mode="adesivo" alt="" draggable="false" /></div>
           <div class="empty-inner">
             <h2>Nenhum repositório</h2>
             <div class="welcome-actions">
@@ -184,7 +192,7 @@
         <div id="noChanges" class="empty-state hidden">
           <div class="topo" data-art="topo" data-seed="7"></div>
           <div class="colagem" data-art="colagem" data-seed="7" aria-hidden="true"></div>
-          <div class="arte" aria-hidden="true"><img class="arte-poster" data-mode="poster" data-src="../../assets/arte-malcolm.svg" alt="" draggable="false" /><img class="arte-adesivo" data-mode="adesivo" data-src="../../assets/arte-malcolm-recorte.svg" alt="" draggable="false" /></div>
+          <div class="arte" aria-hidden="true"><img class="arte-poster" data-mode="poster" alt="" draggable="false" /><img class="arte-adesivo" data-mode="adesivo" alt="" draggable="false" /></div>
           <div class="empty-inner">
             <h2>Sem alterações</h2>
             <p id="noChangesHint" class="hint">Tudo em dia.</p>

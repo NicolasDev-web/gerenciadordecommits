@@ -1,6 +1,8 @@
 /* Arte do Meu GitHub Desktop.
  * - topo: linhas de contorno topográficas geradas em código (marching squares
  *   sobre um campo suave e determinístico). Só no login e nas telas vazias.
+ * - colagem: estrelas e rasgos de papel + o recorte do tema (Malcolm X, Fortaleza
+ *   ou Guajeru) sobre o relevo ou, nos temas de mapa, sobre as ruas reais.
  * - brand: marca do app (grafo de commits mínimo).
  * - icon(): ícones de linha 16×16 usados nas listas.
  * - celebrate(): cartões curtos de retorno (commit, push, VS Code).
@@ -128,8 +130,29 @@
   // cores só por variáveis CSS (--cg-*), então o tema troca sem redesenhar.
   // Variante: 'g' = html[data-arte="colagem"] (expressiva) | 'f' = "colagem-sutil".
   // Em qualquer outro modo nada é gerado (e o recorte da foto nem carrega).
+  // Tema (html[data-arte-tema]): Malcolm X sobre o relevo, ou Fortaleza/Guajeru com
+  // as ruas reais do mapa no lugar das curvas de nível (dados em mapas/<nome>.js,
+  // gerados por tools/mapas/gerar.mjs e carregados só quando o tema é escolhido).
   const COLLAGE_MODES = { colagem: 'g', 'colagem-sutil': 'f' };
-  const PHOTO = { src: '../../assets/arte-malcolm-recorte.svg', ar: 950 / 1320 };
+  const REC_AR = 950 / 1320; // todos os recortes têm o viewBox do recorte do Malcolm
+  const THEMES = {
+    malcolm: { src: '../../assets/arte-malcolm-recorte.svg' },
+    fortaleza: { src: '../../assets/arte-fortaleza-recorte.svg', mapa: 'fortaleza', zoom: 1.25, destaque: 'fill' },
+    guajeru: { src: '../../assets/arte-guajeru-recorte.svg', mapa: 'guajeru', zoom: 1.15, destaque: 'line', pos: [0.17, 0.6] },
+  };
+  const themeName = () => (THEMES[document.documentElement.dataset.arteTema] ? document.documentElement.dataset.arteTema : 'malcolm');
+  const mapLoading = new Set();
+  function mapData(nome) { // undefined enquanto o arquivo carrega; redesenha quando chega
+    const M = window.MAPAS && window.MAPAS[nome];
+    if (M || mapLoading.has(nome)) return M;
+    mapLoading.add(nome);
+    const sc = document.createElement('script');
+    sc.src = `mapas/${nome}.js`;
+    sc.onload = redrawCollages;
+    sc.onerror = () => console.error(`arte: não carregou mapas/${nome}.js`);
+    document.head.appendChild(sc);
+    return undefined;
+  }
   let cgN = 0;
   const pathD = (pts) => 'M' + pts.map((p) => `${r1(p[0])} ${r1(p[1])}`).join('L') + 'Z';
   function jag(r, pts, step, amp) { // subdivide e desloca na normal: corte de tesoura
@@ -193,7 +216,7 @@
   // safe = retângulo do conteúdo (cartão de login / texto da tela vazia) em px do contêiner
   function collagePlan(W, H, v, safe) {
     const u = H / 100, G = v === 'g';
-    const mh = (G ? 55 : 49) * u, mw = mh * PHOTO.ar;
+    const mh = (G ? 55 : 49) * u, mw = mh * REC_AR;
     const mx = W - mw - Math.max(4 * u, W * 0.045), my = H - mh - (G ? 5 : 4.5) * u;
     const photo = { x: mx, y: my, w: mw, h: mh, rot: G ? -2.5 : -1.5 };
     // não encostar no conteúdo: encolhe a estrela até o círculo externo (R·1,2) sair da folga
@@ -242,12 +265,34 @@
     };
   }
 
-  function collage(W, H, v, seed, safe) {
+  // camada de ruas: o mapa cobre a área ("slice") centrado no foco do tema
+  function mapLayer(id, M, th, W, H) {
+    const s = Math.max(W / M.w, H / M.h) * (th.zoom || 1);
+    const [fx, fy] = th.pos || [0.5, 0.5]; // onde o foco cai na tela (fração de W, H)
+    const tx = Math.min(0, Math.max(W - M.w * s, W * fx - M.foco[0] * s));
+    const ty = Math.min(0, Math.max(H - M.h * s, H * fy - M.foco[1] * s));
+    const tf = `transform="translate(${r1(tx)} ${r1(ty)}) scale(${Math.round(s * 1e4) / 1e4})"`;
+    const ve = 'vector-effect="non-scaling-stroke"';
+    return {
+      defs: `<path id="${id}-mi" d="${M.minor}" ${tf} ${ve}/><path id="${id}-ma" d="${M.major}" ${tf} ${ve}/>
+  <clipPath id="${id}-agua"><path d="${M.agua}" ${tf}/></clipPath>`,
+      under: `<path class="cg-agua" d="${M.agua}" ${tf}/><rect width="${W}" height="${H}" fill="url(#${id}-dots)" class="cg-agua-dots" clip-path="url(#${id}-agua)"/>
+  ${M.rios ? `<path class="cg-rio" d="${M.rios}" ${tf} ${ve}/>` : ''}`,
+      over: M.destaque ? `<path class="cg-dest cg-dest-${th.destaque}" d="${M.destaque}" ${tf} ${ve}/>` : '',
+    };
+  }
+
+  function collage(W, H, v, seed, safe, tema = 'malcolm') {
     const id = `cg${++cgN}`, G = v === 'g', r = rng(seed * 131 + (G ? 17 : 3));
+    const th = THEMES[tema] || THEMES.malcolm;
     const plan = collagePlan(W, H, v, safe), { u, photo: p } = plan;
-    const lines = contours(collageField(seed, W, H, plan), W, H, 10, G ? 30 : 26).filter((c) => c.pts.length > 4);
-    let minor = '', major = '';
-    for (const c of lines) { const d = smooth(relax(c.pts)); if (c.n % 5 === 0) major += d; else minor += d; }
+    const M = th.mapa && mapData(th.mapa);
+    let minor = '', major = '', map = null;
+    if (M) map = mapLayer(id, M, th, W, H);
+    else if (!th.mapa) {
+      const lines = contours(collageField(seed, W, H, plan), W, H, 10, G ? 30 : 26).filter((c) => c.pts.length > 4);
+      for (const c of lines) { const d = smooth(relax(c.pts)); if (c.n % 5 === 0) major += d; else minor += d; }
+    } // mapa ainda carregando: só as peças de papel; as ruas entram no redesenho
     const patches = plan.patches.map((a) => pathD(tornPts(r, a, 7, 1.3 * u, 1.3)));
     const stars = plan.stars.map((s) => ({ ...s, d: pathD(burstPts(r, s.x, s.y, s.R, s.n, s.rot)) }));
     const sh = Math.max(3, u * 0.6);
@@ -255,7 +300,7 @@
     const dotsFor = (s) => `<g clip-path="url(#${id}-st${stars.indexOf(s)})"><rect x="${r1(s.x - s.R)}" y="${r1(s.y)}" width="${r1(s.R * 2)}" height="${r1(s.R)}" fill="url(#${id}-dots)" mask="url(#${id}-fadeDown)"/></g>`;
     const body = `
 <defs>
-  <path id="${id}-mi" d="${minor}"/><path id="${id}-ma" d="${major}"/>
+  ${map ? map.defs : `<path id="${id}-mi" d="${minor}"/><path id="${id}-ma" d="${major}"/>`}
   <filter id="${id}-paper" x="-8%" y="-8%" width="116%" height="116%">
     <feTurbulence type="fractalNoise" baseFrequency=".08" numOctaves="2" seed="4" result="n"/>
     <feDisplacementMap in="SourceGraphic" in2="n" scale="4" result="r"/>
@@ -282,14 +327,14 @@
   ${stars.map((s, i) => `<clipPath id="${id}-st${i}"><path d="${s.d}"/></clipPath>`).join('')}
   <linearGradient id="${id}-foldH" x1="0" x2="0" y1="0" y2="1"><stop offset="0" stop-color="#000" stop-opacity="0"/><stop offset=".48" class="cg-fold-d"/><stop offset=".5" class="cg-fold-l"/><stop offset="1" stop-color="#fff" stop-opacity="0"/></linearGradient>
 </defs>
-<g mask="url(#${id}-calm)">${topoUse('')}</g>
+<g mask="url(#${id}-calm)">${map ? map.under : ''}${topoUse('')}${map ? map.over : ''}</g>
 <g filter="url(#${id}-paper)">${patches.map((d) => `<path class="cg-fiber" d="${d}" transform="translate(${r1(-0.45 * u)} ${r1(-0.35 * u)})"/><path class="cg-teal" d="${d}"/>`).join('')}</g>
 <g clip-path="url(#${id}-patch)">${topoUse('cg-on')}${G ? `<rect x="${r1(p.x - 20 * u)}" y="${r1(p.y + p.h * 0.45)}" width="${r1(W - p.x + 20 * u)}" height="${r1(H)}" fill="url(#${id}-dots)" class="cg-dots-on" mask="url(#${id}-fadeDown)"/>` : ''}
   ${G ? `${[17 * u, p.y + p.h * 0.64].map((y) => `<rect class="cg-fold" y="${r1(y - 30)}" width="${W}" height="60" fill="url(#${id}-foldH)"/>`).join('')}` : ''}</g>
 ${stars.map((s) => `<g filter="url(#${id}-paper)"><path class="cg-${s.c}" d="${s.d}"/></g>${s.dots ? dotsFor(s) : ''}`).join('')}
-<image class="cg-photo" href="${PHOTO.src}" x="${r1(p.x)}" y="${r1(p.y)}" width="${r1(p.w)}" height="${r1(p.h)}" transform="rotate(${p.rot} ${r1(p.x + p.w / 2)} ${r1(p.y + p.h / 2)})"/>
+<image class="cg-photo" href="${th.src}" x="${r1(p.x)}" y="${r1(p.y)}" width="${r1(p.w)}" height="${r1(p.h)}" transform="rotate(${p.rot} ${r1(p.x + p.w / 2)} ${r1(p.y + p.h / 2)})"/>
 <rect class="cg-grain" width="${W}" height="${H}" filter="url(#${id}-grain)"/>`;
-    return svg(`0 0 ${W} ${H}`, body, `art-colagem cg-${v}`, `width="${W}" height="${H}"`);
+    return svg(`0 0 ${W} ${H}`, body, `art-colagem cg-${v}${map ? ' cg-mapa' : ''}`, `width="${W}" height="${H}"`);
   }
 
   function mountCollage(el) {
@@ -300,11 +345,12 @@ ${stars.map((s) => `<g filter="url(#${id}-paper)"><path class="cg-${s.c}" d="${s
       if (!v) { if (last) { el.textContent = ''; last = ''; } return; } // saiu da colagem: limpa
       const W = Math.round(el.clientWidth), H = Math.round(el.clientHeight);
       const c = content();
-      const key = `${W}x${H}:${v}:${c ? `${c.offsetLeft},${c.offsetTop},${c.offsetWidth},${c.offsetHeight}` : ''}`;
+      const tema = themeName(), th = THEMES[tema];
+      const key = `${W}x${H}:${v}:${tema}:${th.mapa && window.MAPAS && window.MAPAS[th.mapa] ? 1 : 0}:${c ? `${c.offsetLeft},${c.offsetTop},${c.offsetWidth},${c.offsetHeight}` : ''}`;
       if (!W || !H || key === last) return;
       last = key;
       const safe = c && c.offsetWidth ? { x: c.offsetLeft, y: c.offsetTop, w: c.offsetWidth, h: c.offsetHeight } : null;
-      el.innerHTML = collage(W, H, v, +(el.dataset.seed || 1), safe);
+      el.innerHTML = collage(W, H, v, +(el.dataset.seed || 1), safe, tema);
     };
     el.cgDraw = draw;
     const ro = new ResizeObserver(() => { clearTimeout(t); t = setTimeout(draw, last ? 140 : 0); });
@@ -312,9 +358,10 @@ ${stars.map((s) => `<g filter="url(#${id}-paper)"><path class="cg-${s.c}" d="${s
     if (content()) ro.observe(content());
     draw();
   }
-  // troca ao vivo pelo menu (theme.js muda html[data-arte])
-  new MutationObserver(() => document.querySelectorAll('[data-art="colagem"]').forEach((el) => el.cgDraw && el.cgDraw()))
-    .observe(document.documentElement, { attributes: true, attributeFilter: ['data-arte'] });
+  // troca ao vivo pelo menu (theme.js muda html[data-arte] e html[data-arte-tema])
+  function redrawCollages() { document.querySelectorAll('[data-art="colagem"]').forEach((el) => el.cgDraw && el.cgDraw()); }
+  new MutationObserver(redrawCollages)
+    .observe(document.documentElement, { attributes: true, attributeFilter: ['data-arte', 'data-arte-tema'] });
 
   // ------------------------------------------------------------ marca e ícones
   function brand() {

@@ -22,6 +22,20 @@ O app tem uma identidade de **jornalismo de dados**: papel de jornal e tinta pre
 
 **Tema claro e escuro.** O botão de sol/lua na barra do topo (e no canto da tela de login) troca o tema. Por padrão o app segue o tema do sistema; depois que você escolhe, a escolha fica guardada. Atalho: `Ctrl+Shift+L`.
 
+**Arte de fundo** (tela de login e telas vazias), escolhida no menu `⋯`:
+
+- **Tema da arte:** *Malcolm X* ("By any means necessary"), *Fortaleza* (o mapa da cidade, com o Guajeru marcado) ou *Guajeru* (o mapa do bairro).
+- **Estilo:** *Colagem* (padrão) e *Sutil* montam a cena no tamanho da janela, com estrelas e rasgos de papel e o recorte do tema. No Malcolm X o fundo são curvas de nível; nos mapas, as ruas de verdade. *Pôster* e *Adesivo* são as versões prontas em `assets/`. *Desligada* tira a arte.
+
+Os mapas vêm do OpenStreetMap (© colaboradores do OpenStreetMap, licença ODbL). Eles são baixados uma vez e ficam guardados no projeto: o app não acessa a internet para desenhá-los. Para gerar de novo (por exemplo, depois de atualizar os dados):
+
+```bash
+node tools/mapas/gerar.mjs --baixar   # baixa do Overpass e gera
+node tools/mapas/gerar.mjs            # só gera, com os dados já baixados
+```
+
+Isso recria `assets/arte-fortaleza*.svg`, `assets/arte-guajeru*.svg` e `src/renderer/mapas/*.js`.
+
 **Animações de retorno** (curtas, menos de 2 segundos, não bloqueiam nada e somem sozinhas):
 
 | Quando | O que aparece |

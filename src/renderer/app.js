@@ -685,6 +685,8 @@ $('#moreMenu').onclick = async (e) => {
   // arte de fundo: escolha no próprio menu, que continua aberto para o estado ficar visível
   const arte = e.target.closest('[data-arte-opt]');
   if (arte) { window.Theme?.art.set(arte.dataset.arteOpt); return; }
+  const tema = e.target.closest('[data-arte-tema-opt]');
+  if (tema) { window.Theme?.art.tema.set(tema.dataset.arteTemaOpt); return; }
   const act = e.target.dataset.act;
   if (!act) return;
   closePopups();
