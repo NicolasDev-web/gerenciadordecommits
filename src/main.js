@@ -419,11 +419,20 @@ function registerHandlers(win) {
   });
   handle('repos:clone', async (cloneUrl, name) => {
     fs.mkdirSync(config.cloneDir, { recursive: true });
-    const dest = path.join(config.cloneDir, name);
-    if (fs.existsSync(dest)) {
-      if (fs.existsSync(path.join(dest, '.git'))) return addRepo(dest);
-      throw new Error(`A pasta ${dest} já existe e não é um repositório.`);
+    // "dono/nome" do repositório (compara remotos sem ligar para .git, maiúsculas ou ssh/https)
+    const slug = (url) => ((url || '').match(/github\.com[:/]([^/]+\/[^/]+?)(?:\.git)?\/?$/i) || [])[1]?.toLowerCase() || null;
+    const want = slug(cloneUrl);
+    const owner = want ? want.split('/')[0] : 'outro';
+    // Pasta que já existe: se for um clone deste mesmo repositório, só adiciona à lista.
+    // Se for outro (ex.: um fork com o mesmo nome), tenta "dono-nome" em vez de fingir que clonou.
+    let dest = null;
+    for (const cand of [path.join(config.cloneDir, name), path.join(config.cloneDir, `${owner}-${name}`)]) {
+      if (!fs.existsSync(cand)) { dest = cand; break; }
+      if (!fs.existsSync(path.join(cand, '.git'))) continue;
+      const origin = (await git(cand, ['remote', 'get-url', 'origin'], { allowFail: true, auth: false })).stdout.trim();
+      if (want && slug(origin) === want) return addRepo(cand);
     }
+    if (!dest) throw new Error(`Já existem pastas "${name}" e "${owner}-${name}" em ${config.cloneDir} com outro conteúdo. Escolha outra pasta de clones.`);
     // Clone parcial (--filter=blob:none): baixa todo o histórico de commits, mas só o conteúdo
     // dos arquivos da versão atual. Versões antigas são buscadas sob demanda. Bem mais rápido.
     // feature.manyFiles liga index v4 + cache de não rastreados: "git status" fica mais rápido.
@@ -460,10 +469,30 @@ function registerHandlers(win) {
     if (!summary || !summary.trim()) throw new Error('Escreva um resumo para o commit.');
     if (!files.length) throw new Error('Selecione ao menos um arquivo.');
     await ensureIdentity(repo);
-    await git(repo, ['reset', '-q'], { allowFail: true, auth: false });
     const paths = [];
     for (const f of files) { paths.push(f.path); if (f.from) paths.push(f.from); }
-    for (let i = 0; i < paths.length; i += 1000) await git(repo, ['add', '-A', '--', ...paths.slice(i, i + 1000)], { auth: false });
+    const chunks = (list, fn) => list.reduce((p, _, i) => (i % 1000 ? p : p.then(() => fn(list.slice(i, i + 1000)))), Promise.resolve());
+    // Merge em andamento (ex.: pull com conflito resolvido): o commit tem de ser o de merge.
+    // Um "git reset" aqui apagaria o MERGE_HEAD e o merge viraria um commit comum.
+    const merging = (await git(repo, ['rev-parse', '-q', '--verify', 'MERGE_HEAD'], { allowFail: true, auth: false })).code === 0;
+    if (merging) {
+      const marked = [];
+      for (const f of files) {
+        try {
+          const txt = fs.readFileSync(path.join(repo, f.path), 'utf8');
+          if (/^<{7} |^>{7} /m.test(txt)) marked.push(f.path);
+        } catch {}
+      }
+      if (marked.length) throw new Error(`Ainda há marcas de conflito (<<<<<<< / >>>>>>>) em: ${marked.slice(0, 5).join(', ')}. Resolva antes de concluir o merge.`);
+    } else {
+      // Tira do stage só o que estava no stage e não foi marcado (sem mexer no resto do índice).
+      const selected = new Set(paths);
+      const staged = (await git(repo, ['diff', '--cached', '--name-only', '-z', '--no-renames'], { allowFail: true, auth: false })).stdout
+        .split('\0').filter((p) => p && !selected.has(p));
+      const hasHead = (await git(repo, ['rev-parse', '-q', '--verify', 'HEAD'], { allowFail: true, auth: false })).code === 0;
+      await chunks(staged, (part) => git(repo, hasHead ? ['reset', '-q', '--', ...part] : ['rm', '-q', '--cached', '-r', '--', ...part], { auth: false }));
+    }
+    await chunks(paths, (part) => git(repo, ['add', '-A', '--', ...part], { auth: false }));
     const args = ['commit', '-m', summary.trim()];
     if (description && description.trim()) args.push('-m', description.trim());
     return (await git(repo, args)).stdout;
@@ -590,8 +619,9 @@ function createWindow() {
   const INDEX_URL = pathToFileURL(path.join(__dirname, 'renderer', 'index.html')).href;
   win.webContents.on('will-navigate', (e, url) => {
     if (url.split('#')[0] === INDEX_URL) return;
+    // Só bloqueia: navegação automática (ex.: README malicioso) nunca vira abrir o navegador.
+    // Links clicados no preview do README são abertos pelo renderer (api.open.external).
     e.preventDefault();
-    if (/^https:\/\//.test(url)) shell.openExternal(url);
   });
   win.webContents.on('before-input-event', (_e, input) => {
     if (input.type === 'keyDown' && input.control && input.shift && input.key.toLowerCase() === 'i') win.webContents.toggleDevTools();

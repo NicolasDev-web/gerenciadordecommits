@@ -500,19 +500,37 @@ async function loadReadme() {
     updateReadmeState();
   } catch (e) { toast(e.message, true); }
 }
+// O README pode vir de qualquer repositório clonado: o HTML passa pelo DOMPurify, sem
+// formulários, campos (só caixinhas de tarefa), estilos inline, <meta>/<base>/<link> nem javascript:.
+// Assim um README não consegue simular uma tela do app (ex.: "cole seu token") nem navegar sozinho.
+const PURIFY_OPTS = {
+  ADD_TAGS: ['input'], ADD_ATTR: ['checked', 'disabled', 'type'], // caixinhas de lista de tarefas
+  FORBID_TAGS: ['form', 'button', 'textarea', 'select', 'option', 'meta', 'base', 'link', 'style', 'iframe', 'frame', 'object', 'embed', 'dialog'],
+  FORBID_ATTR: ['style', 'formaction', 'action', 'srcset', 'ping'],
+};
 function renderPreview() {
-  const html = window.marked ? window.marked.parse($('#readmeEditor').value, { gfm: true, breaks: false }) : esc($('#readmeEditor').value);
-  // remove scripts e manipuladores de evento por segurança (a CSP também bloqueia)
-  const tpl = document.createElement('template');
-  tpl.innerHTML = html;
-  tpl.content.querySelectorAll('script, iframe, object, embed, style').forEach((n) => n.remove());
-  tpl.content.querySelectorAll('*').forEach((n) => [...n.attributes].forEach((a) => { if (/^on/i.test(a.name)) n.removeAttribute(a.name); }));
+  const src = $('#readmeEditor').value;
   const prev = $('#readmePreview');
+  // Sem o DOMPurify (ex.: "npm install" não rodou), mostra o texto puro em vez de HTML não filtrado.
+  if (!window.marked || !window.DOMPurify) { prev.innerHTML = `<pre>${esc(src)}</pre>`; return; }
+  const frag = window.DOMPurify.sanitize(window.marked.parse(src, { gfm: true, breaks: false }), { ...PURIFY_OPTS, RETURN_DOM_FRAGMENT: true });
+  // <input> só como caixinha de lista de tarefas, sempre desativada
+  frag.querySelectorAll('input').forEach((i) => { if (i.type !== 'checkbox') i.remove(); else i.disabled = true; });
   prev.innerHTML = '';
-  prev.appendChild(tpl.content);
+  prev.appendChild(frag);
   // imagens relativas não carregam fora do GitHub; indica isso
   prev.querySelectorAll('img').forEach((img) => { if (!/^(https?:|data:)/.test(img.getAttribute('src') || '')) img.alt = `[imagem: ${img.getAttribute('src')}]`; });
 }
+// Links do preview: abre no navegador só no clique (https) e nunca navega dentro do app.
+$('#readmePreview').addEventListener('click', (e) => {
+  const a = e.target.closest('a[href]');
+  if (!a) return;
+  const href = a.getAttribute('href');
+  if (href.startsWith('#')) return; // âncora dentro do próprio README
+  e.preventDefault();
+  if (/^https:\/\//i.test(href)) api.open.external(href).catch((err) => toast(err.message, true));
+  else toast('Só links https abrem no navegador.', true);
+});
 function updateReadmeState() {
   const dirty = $('#readmeEditor').value !== state.readme.original;
   $('#readmeState').textContent = !state.readme.exists ? 'Sem README ainda' : dirty ? 'Não salvo' : 'Salvo';

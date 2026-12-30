@@ -13,6 +13,7 @@
     "electron": "^33.4.11"
   },
   "dependencies": {
+    "dompurify": "^3.5.2",
     "marked": "^12.0.2"
   }
 }
