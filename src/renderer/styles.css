@@ -197,6 +197,9 @@ svg.art .tp-major { stroke: var(--topo-major); }
 .or { display: flex; align-items: center; gap: 10px; color: var(--faint); font-size: 11.5px; margin: 2px 0; }
 .or::before, .or::after { content: ""; flex: 1; border-top: 1px solid var(--border); }
 .small-link { align-self: center; font-size: 12px; margin-top: 4px; }
+.small-link.hidden { display: none; }
+.notice { margin: 0 0 4px; padding: 8px 10px; border-radius: 6px; font-size: 12px; line-height: 1.45; color: var(--text); background: var(--bg); border: 1px solid var(--terra); }
+.notice:empty { display: none; }
 
 /* ---------- app ---------- */
 #app { display: flex; flex-direction: column; }

@@ -59,14 +59,37 @@ function togglePopup(id, btn) {
 const currentRepo = () => state.repos.find((r) => r.path === state.current);
 
 // ---------------------------------------------------------------- login
+// Aviso que sobrevive ao recarregar a página (ex.: "token expirado" depois do logout).
+const NOTICE_KEY = 'loginNotice';
 async function start() {
+  const notice = sessionStorage.getItem(NOTICE_KEY);
+  sessionStorage.removeItem(NOTICE_KEY);
   let user = null;
   try { user = await api.auth.status(); } catch (e) { toast(e.message, true); }
   if (user) return enterApp(user);
+  showLogin({ notice });
+}
+// Tela de entrar. cancellable: veio de "Trocar token" com uma sessão ainda válida.
+function showLogin({ notice = '', title = 'Entrar', cancellable = false } = {}) {
+  closePopups();
+  $('#cloneModal').classList.add('hidden');
+  $('#loginTitle').textContent = title;
+  $('#loginNotice').textContent = notice || '';
+  $('#loginError').textContent = '';
+  $('#loginCancel').classList.toggle('hidden', !cancellable);
   $('#login').classList.remove('hidden');
   $('#app').classList.add('hidden');
+  $('#tokenInput').focus();
 }
+$('#loginCancel').onclick = (e) => {
+  e.preventDefault();
+  $('#tokenInput').value = '';
+  $('#login').classList.add('hidden');
+  $('#app').classList.remove('hidden');
+};
 async function enterApp(user) {
+  // Entrou com outra conta/token por cima de uma sessão aberta: recarrega para começar limpo.
+  if (state.user) return location.reload();
   state.user = user;
   $('#login').classList.add('hidden');
   $('#app').classList.remove('hidden');
@@ -583,8 +606,11 @@ api.on('progress', (line) => {
   const label = (PT_PROGRESS.find(([re]) => re.test(line)) || [null, line.slice(0, 60)])[1];
   $('#busyText').textContent = `${state.cloning ? state.cloning + ' · ' : ''}${label}${pct ? ` ${pct}%` : ''}${speed ? ` · ${speed}` : ''}`;
 });
-api.on('auth:expired', () => {
-  toast('Token expirado. Entre de novo.', true);
+// O GitHub recusou o token (expirou ou foi revogado): sai e leva para a tela de entrar
+// com um aviso. Os repositórios locais continuam na lista.
+api.on('auth:expired', (login) => {
+  sessionStorage.setItem(NOTICE_KEY, `O token${login ? ` de @${login}` : ''} expirou ou foi revogado. `
+    + 'Clique em "Criar token", gere um novo e cole aqui para reconectar. Seus repositórios continuam na lista.');
   api.auth.logout().finally(() => location.reload());
 });
 function renderCloneList() {
@@ -667,6 +693,13 @@ $('#userMenu').onclick = async (e) => {
   if (!act) return;
   closePopups();
   if (act === 'profile') api.open.external(state.user.html_url);
+  if (act === 'switchToken') {
+    showLogin({
+      title: 'Trocar token',
+      notice: `Conectado como @${state.user.login}. Cole um token novo (ou use o gh CLI); o atual só é trocado se o novo funcionar.`,
+      cancellable: true,
+    });
+  }
   if (act === 'logout' && confirm('Sair da conta? Seus repositórios locais continuam na lista.')) {
     await api.auth.logout();
     state.githubRepos = null;

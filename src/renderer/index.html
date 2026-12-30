@@ -23,13 +23,15 @@
     </button>
     <div class="login-card">
       <div class="brand-row"><span class="brand-mark" data-art="brand"></span><span>meu-github-desktop</span></div>
-      <h1>Entrar</h1>
+      <h1 id="loginTitle">Entrar</h1>
+      <p id="loginNotice" class="notice" role="alert"></p>
       <input id="tokenInput" type="password" placeholder="Token pessoal · ghp_… ou github_pat_…" autocomplete="off" aria-label="Token de acesso pessoal" />
       <button id="loginBtn" class="btn primary wide">Continuar</button>
       <div class="or"><span>ou</span></div>
       <button id="ghCliBtn" class="btn wide">Usar gh CLI</button>
       <p id="loginError" class="error"></p>
       <a href="#" id="createTokenLink" class="small-link">Criar token</a>
+      <a href="#" id="loginCancel" class="small-link hidden">Cancelar e voltar</a>
     </div>
   </section>
 
@@ -127,6 +129,7 @@
     <div id="userMenu" class="menu floating hidden">
       <div class="menu-info" id="userInfo"></div>
       <button data-act="profile">Perfil no GitHub</button>
+      <button data-act="switchToken">Trocar token…</button>
       <button data-act="logout">Sair</button>
     </div>
 

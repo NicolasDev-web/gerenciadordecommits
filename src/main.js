@@ -1,6 +1,7 @@
 // Processo principal do Electron: janela, configuração local, git e API do GitHub.
 const { app, BrowserWindow, ipcMain, dialog, shell, safeStorage, nativeTheme } = require('electron');
 const path = require('path');
+const { pathToFileURL } = require('url');
 const fs = require('fs');
 const os = require('os');
 const { execFile, spawn } = require('child_process');
@@ -92,8 +93,24 @@ function setToken(token) {
   saveConfig(config);
 }
 
+// ------------------------------------------------------- token expirado ---
+// Quando o GitHub recusa o token guardado (expirou, foi revogado ou perdeu permissão),
+// avisa a interface uma única vez para ela levar à tela de reconectar.
+let mainWin = null;
+let authExpiredSent = false;
+function notifyAuthExpired() {
+  if (authExpiredSent || !getToken()) return;
+  authExpiredSent = true;
+  if (mainWin && !mainWin.isDestroyed()) mainWin.webContents.send('auth:expired', config.user?.login || null);
+}
+// Mensagens do git quando o token enviado no cabeçalho é recusado.
+// Só conta se o erro for do github.com (o token não vale para remotos de outros servidores).
+const GIT_AUTH_FAIL = /Authentication failed|Invalid username or password|could not read Username|Bad credentials|returned error: 401/i;
+const gitAuthFailed = (msg) => GIT_AUTH_FAIL.test(msg) && /github\.com/i.test(msg);
+
 // ---------------------------------------------------------------- github ---
 async function gh(endpoint, opts = {}) {
+  const usingStored = !opts.token;
   const token = opts.token || getToken();
   const res = await fetch(`https://api.github.com${endpoint}`, {
     method: opts.method || 'GET',
@@ -108,6 +125,12 @@ async function gh(endpoint, opts = {}) {
   if (!res.ok) {
     let msg = `${res.status} ${res.statusText}`;
     try { msg = (await res.json()).message || msg; } catch {}
+    if (res.status === 401) {
+      if (usingStored) notifyAuthExpired();
+      const err = new Error('GitHub: token inválido, expirado ou revogado. Gere um novo token e entre de novo.');
+      err.status = 401;
+      throw err;
+    }
     throw new Error(`GitHub: ${msg}`);
   }
   if (opts.raw) return { data: await res.json(), link: res.headers.get('link') };
@@ -141,6 +164,7 @@ function git(cwd, args, { auth = true, allowFail = false } = {}) {
     }, (err, stdout, stderr) => {
       if (err && !allowFail) {
         const msg = (stderr || err.message || '').toString().trim();
+        if (auth && gitAuthFailed(msg)) notifyAuthExpired();
         reject(new Error(msg.replace(/AUTHORIZATION: basic \S+/g, 'AUTHORIZATION: ***')));
       } else {
         resolve({ stdout: stdout.toString(), stderr: stderr.toString(), code: err ? err.code : 0 });
@@ -167,8 +191,9 @@ function gitStream(cwd, args, onProgress) {
     });
     child.on('error', reject);
     child.on('close', (code) => {
-      if (code === 0) resolve();
-      else reject(new Error(errTail.trim().split('\n').slice(-3).join('\n').replace(/AUTHORIZATION: basic \S+/g, 'AUTHORIZATION: ***')));
+      if (code === 0) return resolve();
+      if (gitAuthFailed(errTail)) notifyAuthExpired();
+      reject(new Error(errTail.trim().split('\n').slice(-3).join('\n').replace(/AUTHORIZATION: basic \S+/g, 'AUTHORIZATION: ***')));
     });
   });
 }
@@ -241,45 +266,61 @@ function handle(name, fn) {
 }
 
 function registerHandlers(win) {
+  mainWin = win;
+  // cache da lista de repositórios do GitHub (ver 'github:repos'); zerado ao trocar de token
+  let reposCache = null, reposCacheAt = 0, reposInflight = null, reposSeq = 0, reposCacheSeq = 0;
+
   // Autenticação
   // Abre na hora com o usuário guardado; confere o token com o GitHub em segundo plano.
   const slimUser = (u) => ({ login: u.login, name: u.name, id: u.id, avatar_url: u.avatar_url, html_url: u.html_url });
   handle('auth:status', async () => {
     if (!getToken()) return null;
     if (config.user) {
-      gh('/user').then((u) => { config.user = slimUser(u); saveConfig(config); }).catch((err) => {
-        if (/Bad credentials/i.test(err.message)) win.webContents.send('auth:expired');
-      });
+      // token recusado (401): gh() já avisa a interface com 'auth:expired'
+      gh('/user').then((u) => { config.user = slimUser(u); saveConfig(config); }).catch(() => {});
       return config.user;
     }
-    config.user = slimUser(await gh('/user'));
+    try {
+      config.user = slimUser(await gh('/user'));
+    } catch (err) {
+      if (err.status === 401) return null; // vai para a tela de entrar (com o aviso de token expirado)
+      throw err;
+    }
     saveConfig(config);
     return config.user;
   });
-  handle('auth:login', async (token) => {
-    token = (token || '').trim();
-    const user = await gh('/user', { token });
+  // Troca de conta/token: nada da sessão anterior pode vazar para a nova.
+  const resetSession = () => {
+    reposCache = null; reposCacheAt = 0; reposInflight = null; reposSeq++; reposCacheSeq = reposSeq;
+    authExpiredSent = false;
+  };
+  const loginWith = async (token, invalidMsg) => {
+    if (!token) throw new Error('Cole um token do GitHub.');
+    let user;
+    try { user = await gh('/user', { token }); } catch (err) {
+      throw err.status === 401 ? new Error(invalidMsg) : err;
+    }
+    resetSession();
     setToken(token);
     config.user = slimUser(user);
     saveConfig(config);
-    return user;
-  });
+    return config.user;
+  };
+  handle('auth:login', async (token) => loginWith(
+    (token || '').trim(),
+    'Token inválido ou expirado. Clique em "Criar token" para gerar um novo.',
+  ));
   handle('auth:fromGhCli', async () => {
     const token = await new Promise((resolve, reject) => {
       execFile('gh', ['auth', 'token'], (err, out) => (err ? reject(new Error('GitHub CLI (gh) não encontrado ou sem login. Rode "gh auth login" primeiro.')) : resolve(out.toString().trim())));
     });
-    const user = await gh('/user', { token });
-    setToken(token);
-    config.user = slimUser(user);
-    saveConfig(config);
-    return user;
+    return loginWith(token, 'O token do gh CLI também expirou. Rode "gh auth login" no terminal e tente de novo.');
   });
-  handle('auth:logout', async () => { setToken(null); return true; });
+  handle('auth:logout', async () => { resetSession(); setToken(null); return true; });
 
   // Repositórios do GitHub
   // Busca a 1ª página, descobre quantas existem pelo cabeçalho Link e baixa o resto em paralelo.
   // O resultado fica em cache por 5 minutos (e é pré-carregado logo após o login).
-  let reposCache = null, reposCacheAt = 0, reposInflight = null, reposSeq = 0, reposCacheSeq = 0;
   const fetchAllRepos = async () => {
     const q = (page) => `/user/repos?per_page=100&page=${page}&sort=updated&affiliation=owner,collaborator,organization_member`;
     const first = await gh(q(1), { raw: true });
@@ -544,7 +585,11 @@ function createWindow() {
     if (/^https:\/\//.test(url)) shell.openExternal(url);
     return { action: 'deny' };
   });
+  // Recarregar a própria tela é permitido (o "Sair" e o aviso de token expirado recarregam
+  // a página para voltar ao login); qualquer outra navegação é bloqueada.
+  const INDEX_URL = pathToFileURL(path.join(__dirname, 'renderer', 'index.html')).href;
   win.webContents.on('will-navigate', (e, url) => {
+    if (url.split('#')[0] === INDEX_URL) return;
     e.preventDefault();
     if (/^https:\/\//.test(url)) shell.openExternal(url);
   });
